@@ -153,7 +153,7 @@ export class BuildTools {
     this.loot(x, y, z, v);
   }
   loot(x, y, z, v) {
-    const { g } = this; if (g.mode === 'creative') return; if (isMicro(v)) { this.gain(v); g.fx.fly(x, y, z, matId(v)); g.audio.pickup(); return; } const id = dropOf(v & 255); if (!id) return;
+    const { g } = this, crop = g.farm.yields(v); if (crop) { if (g.mode !== 'creative') for (const [id, n] of crop) g.pickups.drop(id, n, x + 0.5, y + 0.4, z + 0.5); return; } if (g.mode === 'creative') return; if (isMicro(v)) { this.gain(v); g.fx.fly(x, y, z, matId(v)); g.audio.pickup(); return; } const id = dropOf(v & 255); if (!id) return;
     if (g.inv.add(id, 1) === 0) { g.history.item(id, 1); g.fx.fly(x, y, z, id); g.audio.pickup(); } else g.ui.toast('Inventaire plein', 'warn');
   }
 
@@ -234,7 +234,7 @@ export class BuildTools {
   paste() {
     if (this.scale < 4) return this.pasteMini();
     const { g, clip } = this, o = this.pasteOrigin(), w = g.world; if (!o) return; const list = [], need = new Map();
-    for (let i = 0; i < clip.data.length; i++) { const v = clip.data[i]; if (v === SKIP) continue; const x = o.x + (i % clip.w), z = o.z + ((i / clip.w | 0) % clip.d), y = o.y + (i / (clip.w * clip.d) | 0); if (y < 1 || y >= CH) continue; const c = w.get(x, y, z); if (c === v || (c & 255) === B.bedrock) continue; list.push([x, y, z, v, c]); const id = v & 255; if (id && id !== B.water && !(BLOCKS[id].orient === 'door' && (v >> 8) & 4)) { if (isMicro(v)) for (const [m, n] of contents(v)) need.set(m, (need.get(m) || 0) + n); else need.set(id, (need.get(id) || 0) + 64); } }
+    for (let i = 0; i < clip.data.length; i++) { const raw = clip.data[i]; if (raw === SKIP) continue; const v = g.inv.infinite ? raw : g.farm.plain(raw), x = o.x + (i % clip.w), z = o.z + ((i / clip.w | 0) % clip.d), y = o.y + (i / (clip.w * clip.d) | 0); if (y < 1 || y >= CH) continue; const c = w.get(x, y, z); if (c === v || (c & 255) === B.bedrock) continue; list.push([x, y, z, v, c]); const id = g.farm.cost(v & 255); if (id && id !== B.water && !(BLOCKS[id].orient === 'door' && (v >> 8) & 4)) { if (isMicro(v)) for (const [m, n] of contents(v)) need.set(m, (need.get(m) || 0) + n); else need.set(id, (need.get(id) || 0) + 64); } }
     if (!list.length) return;
     if (!g.inv.infinite) { const miss = [...need].filter(([id, n]) => g.inv.subs(id) < n); if (miss.length) return g.ui.toast('Il manque : ' + miss.slice(0, 4).map(([id, n]) => `${Math.ceil((n - g.inv.subs(id)) / 64)} × ${BLOCKS[id].name}`).join(', ') + (miss.length > 4 ? '…' : ''), 'warn'); for (const [id, n] of need) g.inv.takeSub(id, n); }
     this.bulk(`Plan « ${clip.name} »`, list, () => { for (const [id, n] of need) g.history.itemSub(id, -n); }); g.audio.build('wood', 12); g.fx.confetti(o.x + clip.w / 2, o.y + 1, o.z + clip.d / 2, 40); g.stats.placed += list.length;
@@ -258,11 +258,11 @@ export class BuildTools {
       if (this.hand !== 'weapon' && l1 && g.combat.on && g.combat.front(3.2, 0.3)) this.setHand('weapon'); // un ennemi en face : on dégaine
       if (this.build && r1 && BLOCKS[g.inv.heldId]?.key === 'potion') g.combat.drink();
       if (k.mousePressed(1) && this.hit) { const s = unitsAt(this.hit, 1).inside, id = isMicro(this.hit.v) ? g.world.getSub(s.x, s.y, s.z) : this.hit.v & 255; g.inv.pick(id); g.audio.ui('tick'); if (g.inv.heldId === id) this.setHand('block'); else g.ui.toast(`Pas de « ${BLOCKS[id].name} » dans votre sac`); }
-      if (beast && (r1 || (l1 && !(g.combat.armed && g.combat.sel === 2))) && !g.combat.draw) { if (r1) g.animals.pet(beast); else g.animals.poke(beast); g.hand.hit(); this.cool = 0.25; } else if (g.combat.armed) g.combat.control(dt, L, l1, r1, this.hit); else if (this.hand === 'pick') this.pickaxe(dt, L, l1, r1); else this.place(dt, L, R, l1, r1);
+      if (beast && (r1 || (l1 && !(g.combat.armed && g.combat.sel === 2))) && !g.combat.draw) { if (r1) { if (!this.build || !g.animals.offer(beast, g.inv.heldId)) g.animals.pet(beast); } else g.animals.poke(beast); g.hand.hit(); this.cool = 0.25; } else if (R && this.build && !this.points.length && BLOCKS[g.inv.heldId]?.item && !(this.hit && this.usable(this.hit)) && g.farm.hold(g.inv.heldId, r1, dt)) { this.cool = 0.2; } else if (g.combat.armed) g.combat.control(dt, L, l1, r1, this.hit); else if (this.hand === 'pick') this.pickaxe(dt, L, l1, r1); else this.place(dt, L, R, l1, r1);
     } else this.mine = 0;
     this.preview(active);
   }
-  usable(h) { return BLOCKS[h.v & 255].use && !this.g.input.down('crouch'); }
+  usable(h) { return (BLOCKS[h.v & 255].use || this.g.farm.ripe(h.v)) && !this.g.input.down('crouch'); }
   use(h) { this.g.interact(h); this.g.hand.hit(); this.cool = 0.25; }
   /** Pioche en main : le clic gauche casse, le clic droit utilise */
   pickaxe(dt, L, l1, r1) {

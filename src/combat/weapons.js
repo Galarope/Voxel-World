@@ -46,6 +46,9 @@ const PAINT = {
 const cache = new Map();
 export function weaponGeometry(key, tier = 0, S = 0.034) { const k = key + tier + S; let g = cache.get(k); if (!g) { const p = PAINT[key](tier); g = gridGeometry(p, p.tile, p.glow, S); g.userData.keep = true; cache.set(k, g); } return g; }
 
+/** Arc en trois pièces (poignée, branche haute, branche basse) : les branches plient quand on tire */
+export function bowGeometry(t) { const k = 'bow3' + t; let g = cache.get(k); if (!g) { const p = PAINT.bow(t), nx = 3, nz = 9, cut = (keep) => { const c = p.tile.slice(); for (let i = 0; i < c.length; i++) { const y = Math.floor(i / (nx * nz)); if (!keep(y)) c[i] = 0; } return gridGeometry(p, c, p.glow, 0.034); }; g = [cut((y) => Math.abs(y - 15) < 4), cut((y) => y >= 18), cut((y) => y <= 12)]; g.forEach((q) => { q.userData.keep = true; }); cache.set(k, g); } return g; }
+
 /** Icônes : même rendu que les blocs, pour les armes et la pioche */
 export function weaponIcons(renderer, scene, cam, mat, shot) {
   const icons = {}; for (const w of [...WEAPONS, PICK]) for (let t = 0; t < 4; t++) { const m = new THREE.Mesh(weaponGeometry(w.key, t), mat), g = new THREE.Group(); m.frustumCulled = false; m.position.y = w.key === 'bow' ? 0 : -0.34; if (w.key === 'bow') m.rotation.y = 0.9; g.add(m); g.scale.setScalar(w.key === 'bow' ? 1.25 : 1.35); g.rotation.set(0, 0.35, -0.72); scene.add(g); renderer.clear(); renderer.render(scene, cam); icons[w.key + t] = shot(); scene.remove(g); } return icons;

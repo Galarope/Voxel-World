@@ -44,7 +44,7 @@ export function emitBoxes(buf, list, ox, oy, oz, sky, blk, hidden) {
       const c = [0, 0, 0]; c[ax] = edge;
       const q = [[b[u], b[v]], [b[u + 3], b[v]], [b[u + 3], b[v + 3]], [b[u], b[v + 3]]];
       if (sg < 0) q.reverse();
-      for (const [a, w] of q) { c[u] = a; c[v] = w; buf.vert(ox + c[0], oy + c[1], oz + c[2], f, tile, sway ? Math.min(255, (c[1] - lift) * 14) : 0, sky, blk, 255); }
+      for (const [a, w] of q) { c[u] = a; c[v] = w; buf.vert(ox + c[0], oy + c[1], oz + c[2], f, tile, sway ? Math.min(255, Math.max(0, c[1] - lift) * 14 * sway) : 0, sky, blk, 255); }
     }
   }
 }

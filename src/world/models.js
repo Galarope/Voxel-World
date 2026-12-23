@@ -8,6 +8,7 @@ const TX = {
   dark: t1('planks_dark'), oak: t1('planks_oak'), log: t1('log_oak'), gold: t1('gold'), metal: t1('metal'), fire: t1('torch_fire'),
   red: t1('c_red'), cobble: t1('cobble'), led: t1('mech_led'), black: t1('c_black'), white: t1('c_white'), yellow: t1('c_yellow'),
   birch: t1('planks_birch'), glass: t1('glass_red'), core: t1('foe_core'), gel: t1('gel'), essence: t1('essence'),
+  leaf: t1('crop_leaf'), green: t1('wheat_green'), wheat: t1('wheat_gold'), carrot: t1('carrot'), tomato: t1('tomato'), bread: t1('bread'), egg: t1('egg'), compost: t1('compost'), wet: t1('liquid_water'), pumpkin: [T('pumpkin_top'), T('pumpkin'), T('pumpkin_top')], face: [T('pumpkin_top'), T('pumpkin_face'), T('pumpkin_top')], hay: [T('hay_top'), T('hay'), T('hay_top')],
 };
 finalizeTiles();
 
@@ -29,10 +30,15 @@ const flower = (c) => [
   { b: [7, 0, 7, 9, 7, 9], t: c.stem }, { b: [9, 2, 7, 11, 4, 9], t: c.stem },
   { b: [5, 7, 5, 11, 10, 11], t: c.petal }, { b: [7, 10, 7, 9, 11, 9], t: TX.yellow },
 ];
-const blades = (tile) => [
-  { b: [2, 0, 3, 4, 9, 5], t: tile }, { b: [6, 0, 10, 8, 12, 12], t: tile }, { b: [11, 0, 5, 13, 10, 7], t: tile },
-  { b: [7, 0, 2, 9, 6, 4], t: tile }, { b: [12, 0, 12, 14, 7, 14], t: tile }, { b: [3, 0, 12, 5, 6, 14], t: tile },
-];
+const blades = (tile) => [[2, 3, 8], [4, 7, 12], [5, 12, 7], [7, 4, 14], [8, 9, 10], [10, 6, 13], [11, 12, 11], [13, 3, 7], [13, 9, 9], [3, 11, 10], [9, 13, 6], [6, 1, 6]].flatMap(([x, z, h], i) => [{ b: [x, 0, z, x + 1, h, z + 1], t: tile }, ...(h > 8 ? [{ b: [x + (i & 1 ? 1 : -1), h - 4, z, x + (i & 1 ? 2 : 0), h + 1, z + 1], t: tile }] : [])]);
+
+/** Cultures : 9 pieds par case, un peu irréguliers ; s = stade de croissance (3 = mûr) */
+const CROP = {
+  wheat_crop: (s) => { const r = []; for (let i = 0; i < 9; i++) { const x = 2 + (i % 3) * 5 + (i * 7 % 3 - 1), z = 2 + (i / 3 | 0) * 5 + (i * 5 % 3 - 1), h = [2, 6, 11, 11][s] + (i * 11 % 4), t = s === 3 ? TX.wheat : TX.green; r.push({ b: [x, -1, z, x + 1, h, z + 1], t }); if (s > 0) r.push({ b: [x + 1, -1, z + 1, x + 2, h - 3, z + 2], t }); if (s > 1) r.push({ b: [x - 1, h - 1, z - 1, x + 2, h + (s === 3 ? 5 : 3), z + 2], t: s === 3 ? TX.wheat : TX.green }); } return r; },
+  carrot_crop: (s) => [[3, 3], [11, 4], [4, 11], [12, 12], [8, 8]].flatMap(([x, z], i) => { const h = [1, 4, 6, 8][s] + (i & 1); return [{ b: [x, -1, z, x + 1, h, z + 1], t: TX.leaf }, ...(s ? [{ b: [x - 2, h - 3, z, x, h, z + 1], t: TX.green }, { b: [x + 1, h - 2, z, x + 3, h + 1, z + 1], t: TX.leaf }, { b: [x, h - 3, z - 2, x + 1, h, z], t: TX.leaf }, { b: [x, h - 2, z + 1, x + 1, h + 1, z + 3], t: TX.green }] : []), ...(s > 2 ? [{ b: [x - 1, -1, z - 1, x + 2, 1, z + 2], t: TX.carrot }] : [])]; }),
+  tomato_crop: (s) => { const h = [3, 7, 12, 14][s], r = [{ b: [7, -1, 7, 9, 16, 9], t: TX.oak }, { b: [5, -1, 6, 11, h - 1, 10], t: TX.leaf }]; if (s) r.push({ b: [3, 2, 4, 9, h - 1, 9], t: TX.leaf }, { b: [8, 3, 8, 13, h, 13], t: TX.green }); if (s > 1) r.push({ b: [4, 7, 8, 8, h, 12], t: TX.green }, { b: [9, 6, 3, 13, h - 2, 8], t: TX.leaf }); const f = [[2, 6, 5], [12, 8, 10], [6, 4, 12], [10, 10, 2], [4, 11, 6], [9, 3, 3]]; if (s === 2) for (const [x, y, z] of f) r.push({ b: [x, y, z, x + 2, y + 2, z + 2], t: TX.yellow }); if (s === 3) for (const [x, y, z] of f) r.push({ b: [x, y, z, x + 3, y + 3, z + 3], t: TX.tomato }); return r; },
+  pumpkin_crop: (s) => { const r = [{ b: [7, -1, 7, 9, [2, 3, 3, 2][s], 9], t: TX.leaf }], q = [[2, 3], [11, 2], [3, 11], [11, 11], [6, 1], [1, 7]].slice(0, [2, 4, 6, 6][s]); for (const [x, z] of q) r.push({ b: [x, 2, z, x + 4, 3, z + 4], t: TX.leaf }, { b: [x + 1, -1, z + 1, x + 2, 2, z + 2], t: TX.green }); if (s === 2) r.push({ b: [5, -1, 5, 10, 4, 10], t: TX.green }); if (s === 3) r.push({ b: [3, -1, 3, 13, 8, 13], t: TX.pumpkin }, { b: [7, 8, 7, 9, 10, 9], t: TX.leaf }); return r; },
+};
 
 function build(v, mask) {
   const id = v & 255, m = v >> 8, b = BLOCKS[id], on = !!(m & ON), d = m & 7;
@@ -55,7 +61,24 @@ function build(v, mask) {
     for (let f = 2; f < 6; f++) if (mask >> f & 1) r.push({ b: rotH([7, 7, 0, 9, 9, 6], f), t: tx });
     return r;
   }
+  if (b.crop) return CROP[b.key](m & 3).map((q) => ({ ...q, sway: 0.4 }));
   switch (b.key) {
+    case 'farmland': return [{ b: [0, 0, 0, 16, 13, 16], t: tx }, ...[0, 4, 8, 12].map((x) => ({ b: [x, 13, 0, x + 3, 15, 16], t: tx }))];
+    case 'sprinkler': return [{ b: [5, -1, 5, 11, 1, 11], t: TX.metal }, { b: [7, 1, 7, 9, 12, 9], t: TX.metal }, { b: [3, 12, 7, 13, 14, 9], t: TX.gold }, { b: [7, 12, 3, 9, 14, 13], t: TX.gold }, { b: [7, 14, 7, 9, 15, 9], t: TX.wet }];
+    case 'trough': { const f = (m & 3) + 2, n = m >> 4 & 3; return [[0, 3, 3, 16, 5, 13], [0, 5, 3, 16, 9, 5], [0, 5, 11, 16, 9, 13], [0, 5, 5, 2, 9, 11], [14, 5, 5, 16, 9, 11]].map((q) => ({ b: rotH(q, f), t: TX.oak })).concat([[1, 0, 4, 3, 3, 12], [13, 0, 4, 15, 3, 12]].map((q) => ({ b: rotH(q, f), t: TX.dark })), n ? [{ b: rotH([2, 5, 5, 14, 5 + n, 11], f), t: TX.wheat }] : []); }
+    case 'scarecrow': { const f = (m & 3) + 2; return [[[7, 0, 7, 9, 17, 9], TX.log], [[0, 14, 7, 16, 16, 9], TX.log], [[4, 7, 6, 12, 17, 10], TX.red], [[1, 13, 6, 4, 17, 10], TX.red], [[12, 13, 6, 15, 17, 10], TX.red], [[4, 17, 4, 12, 24, 12], TX.pumpkin], [[4, 17, 3, 12, 24, 4], TX.face], [[2, 24, 2, 14, 25, 14], TX.wheat], [[5, 25, 5, 11, 28, 11], TX.wheat], [[5, 5, 7, 11, 7, 9], TX.wheat]].map(([q, t]) => ({ b: rotH(q, f), t })); }
+    case 'gate': { const f = (m & 3) + 2; return (on ? [[0, 5, 6, 2, 16, 8], [14, 5, 6, 16, 16, 8], [0, 6, 8, 2, 9, 15], [0, 12, 8, 2, 15, 15], [0, 6, 13, 2, 15, 15], [14, 6, 8, 16, 9, 15], [14, 12, 8, 16, 15, 15], [14, 6, 13, 16, 15, 15]] : [[0, 5, 7, 2, 16, 9], [14, 5, 7, 16, 16, 9], [2, 12, 7, 14, 15, 9], [2, 6, 7, 14, 9, 9], [6, 9, 7, 10, 12, 9]]).map((q) => ({ b: rotH(q, f), t: tx })); }
+    case 'hoe': return [{ b: [7, 0, 7, 9, 16, 9], t: TX.log }, { b: [2, 13, 6, 10, 15, 10], t: TX.metal }, { b: [1, 9, 5, 4, 15, 11], t: TX.metal }];
+    case 'bucket': case 'bucket_water': case 'bucket_milk': return [{ b: [4, 1, 4, 12, 2, 12], t: TX.metal }, { b: [3, 2, 3, 13, 10, 4], t: TX.metal }, { b: [3, 2, 12, 13, 10, 13], t: TX.metal }, { b: [3, 2, 4, 4, 10, 12], t: TX.metal }, { b: [12, 2, 4, 13, 10, 12], t: TX.metal }, { b: [3, 10, 7, 4, 15, 9], t: TX.cobble }, { b: [12, 10, 7, 13, 15, 9], t: TX.cobble }, { b: [4, 14, 7, 12, 15, 9], t: TX.oak }, ...(b.key === 'bucket' ? [] : [{ b: [4, 7, 4, 12, 9, 12], t: b.key === 'bucket_milk' ? TX.white : TX.wet }])];
+    case 'shears': return [{ b: [5, 7, 7, 7, 15, 8], t: TX.metal }, { b: [9, 7, 8, 11, 15, 9], t: TX.metal }, { b: [6, 6, 7, 10, 8, 9], t: TX.cobble }, { b: [3, 1, 7, 7, 6, 9], t: TX.red }, { b: [9, 1, 7, 13, 6, 9], t: TX.red }];
+    case 'wheat_seeds': case 'pumpkin_seeds': return [[4, 1, 5], [8, 1, 4], [10, 1, 8], [6, 1, 9], [3, 1, 9], [7, 3, 6], [9, 1, 11]].map(([x, y, z], i) => ({ b: [x, y, z, x + 2, y + 2, z + 3], t: b.key === 'wheat_seeds' ? (i & 1 ? TX.wheat : TX.green) : i & 1 ? TX.white : TX.bread }));
+    case 'wheat': return [...[[5, 6], [8, 5], [10, 8], [6, 9], [8, 8]].flatMap(([x, z], i) => [{ b: [x, 0, z, x + 1, 10 + i % 3, z + 1], t: TX.wheat }, { b: [x - 1, 9 + i % 3, z - 1, x + 2, 15 + i % 2, z + 2], t: TX.wheat }]), { b: [4, 4, 4, 12, 6, 11], t: TX.oak }];
+    case 'carrot': return [{ b: [6, 5, 6, 10, 10, 10], t: TX.carrot }, { b: [7, 1, 7, 9, 5, 9], t: TX.carrot }, { b: [7, 10, 7, 9, 14, 9], t: TX.leaf }, { b: [5, 11, 7, 7, 15, 9], t: TX.leaf }, { b: [9, 11, 7, 11, 15, 9], t: TX.leaf }];
+    case 'tomato': return [{ b: [4, 2, 4, 12, 9, 12], t: TX.tomato }, { b: [5, 1, 5, 11, 10, 11], t: TX.tomato }, { b: [5, 10, 7, 11, 11, 9], t: TX.leaf }, { b: [7, 10, 5, 9, 11, 11], t: TX.leaf }, { b: [7, 11, 7, 9, 13, 9], t: TX.leaf }];
+    case 'bread': return [{ b: [1, 2, 4, 15, 7, 12], t: TX.bread }, { b: [2, 7, 5, 14, 9, 11], t: TX.bread }, ...[4, 8, 12].map((x) => ({ b: [x - 1, 9, 5, x, 10, 11], t: TX.egg }))];
+    case 'pie': return [{ b: [2, 1, 2, 14, 3, 14], t: TX.bread }, { b: [1, 3, 1, 15, 5, 15], t: TX.bread }, { b: [3, 5, 3, 13, 6, 13], t: TX.carrot }, { b: [7, 6, 7, 9, 8, 9], t: TX.white }];
+    case 'egg': return [{ b: [5, 2, 5, 11, 8, 11], t: TX.egg }, { b: [6, 1, 6, 10, 10, 10], t: TX.egg }];
+    case 'compost': return [{ b: [2, 1, 2, 14, 4, 14], t: TX.compost }, { b: [4, 4, 4, 12, 7, 12], t: TX.compost }, { b: [6, 7, 6, 9, 9, 9], t: TX.compost }, { b: [9, 7, 5, 10, 11, 6], t: TX.leaf }, { b: [8, 10, 5, 12, 11, 6], t: TX.leaf }];
     case 'torch': {
       const f = d === 0 ? 1 : d;
       if (f === 1) return [{ b: [7, 0, 7, 9, 9, 9], t: TX.oak }, { b: [6, 9, 6, 10, 13, 10], t: TX.fire }];
@@ -144,7 +167,7 @@ export function connectMask(id, get) {
   let mask = 0;
   for (let f = 0; f < 6; f++) {
     const n = get(DIR6[f]) & 255;
-    if (kind === 1 ? f > 1 && (OPAQUE[n] || CONNECT[n] === 1) : CABLED[n]) mask |= 1 << f;
+    if (kind === 1 ? f > 1 && (OPAQUE[n] || CONNECT[n] === 1 || n === B.gate) : CABLED[n]) mask |= 1 << f;
   }
   return mask;
 }
@@ -160,6 +183,9 @@ export function collision(v) {
   let r = colCache.get(v);
   if (!r) {
     if (id === B.phantom) r = (v >> 8) & ON ? NONE : FULL;
+    else if (id === B.gate) r = (v >> 8) & ON ? NONE : [rotH([0, 0, 6, 16, 20, 10], ((v >> 8) & 3) + 2).map((n) => n / 16)];
+    else if (id === B.farmland) r = [[0, 0, 0, 1, 15 / 16, 1]];
+    else if (id === B.scarecrow) r = [[0.3, 0, 0.3, 0.7, 1.4, 0.7]];
     else if (CONNECT[id] === 1) r = [[0.3, 0, 0.3, 0.7, 1.2, 0.7]];
     else r = boxes(v).filter((q) => q.b[3] - q.b[0] > 2 && q.b[4] - q.b[1] > 2 || q.b[5] - q.b[2] > 4).map((q) => q.b.map((n) => n / 16));
     colCache.set(v, r);
@@ -183,7 +209,7 @@ export function hitBox(v, mask = 0) {
   if (!r) {
     r = [1, 1, 1, 0, 0, 0];
     for (const { b } of boxes(v, mask)) for (let i = 0; i < 3; i++) { r[i] = Math.min(r[i], b[i] / 16); r[i + 3] = Math.max(r[i + 3], b[i + 3] / 16); }
-    hitCache.set(k, r);
+    r[1] = Math.max(0, r[1]); hitCache.set(k, r); // un pied enfoncé dans la terre labourée ne compte pas
   }
   return r;
 }

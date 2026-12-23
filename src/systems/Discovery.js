@@ -8,6 +8,7 @@ export const ENTRIES = [
   ...Object.values(BIOMES).map((b) => ['biome_' + b.key, b.name, 'Biomes']),
   ...STRUCTURES.map((s) => ['place_' + s.key, s.name, 'Lieux']), ['cave', 'Grottes profondes', 'Lieux'], ['summit', 'Toit du monde', 'Lieux'], ['chest', 'Premier trésor', 'Lieux'],
   ...Object.entries(KINDS).map(([k, v]) => ['pet_' + k, v.name, 'Amis']),
+  ['crop_wheat', 'Premier blé', 'Ferme'], ['crop_carrot', 'Premières carottes', 'Ferme'], ['crop_tomato', 'Premières tomates', 'Ferme'], ['crop_pumpkin', 'Première citrouille', 'Ferme'], ['birth', 'Première naissance', 'Ferme'], ['milk', 'Lait frais', 'Ferme'], ['wool', 'Première tonte', 'Ferme'], ['bread', 'Pain maison', 'Ferme'],
   ...Object.entries(FOES).map(([k, v]) => ['foe_' + k, v.name, 'Ennemis']),
 ];
 /** Les ennemis n'entrent au carnet qu'en mode Aventure */

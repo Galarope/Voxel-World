@@ -207,7 +207,7 @@ export class Generator {
       if (r < fl) {
         const t = this.nh.n2(wx / 30 + 500, wz / 30);
         blocks[i] = c.biome === 'mushroom' ? (k < 0.4 ? B.glowshroom : B.mushroom) : k < 0.15 ? B.flower_yellow : t > 0.3 ? B.lavender : t > 0 ? B.flower_blue : t > -0.35 ? B.flower_red : B.flower_yellow;
-      } else if (r < fl + bio.grass) blocks[i] = g === B.dry_grass ? B.dry_tall : B.tallgrass;
+      } else if (r < fl + bio.grass) { const k = g === B.dry_grass ? 1 : rand2(this.seed ^ 0x5eed, wx, wz); blocks[i] = g === B.dry_grass ? B.dry_tall : k < 0.012 ? [B.wheat_crop, B.carrot_crop, B.tomato_crop][k * 250 | 0] | 3 << 8 : B.tallgrass; } // légumes sauvages, mûrs
       else if (r > 0.9988 && c.biome !== 'savanna') blocks[i] = V(B.pumpkin, 2 + (k * 4 | 0));
     }
   }

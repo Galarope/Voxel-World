@@ -1,7 +1,7 @@
 // Plans : { name, w, h, d, data: voxel[] } (index x + z*w + y*w*d). 65535 = « ne pas toucher ».
 import { B, BLOCKS } from '../world/blocks.js';
 import { rotateVoxel } from '../world/models.js';
-import { V } from '../world/constants.js';
+import { ON, V } from '../world/constants.js';
 import { pack, unpacker, isMicro, patternCount } from '../world/micro.js';
 
 export const SKIP = 65535;
@@ -41,6 +41,13 @@ export const BUILTIN = [
   }),
   make('Pont en bois', 5, 6, 17, (p) => {
     for (let z = 0; z < 17; z++) { const h = z < 3 ? z : z > 13 ? 16 - z : 3, st = z < 3 ? V(B.stairs_oak, S) : z > 13 ? V(B.stairs_oak, N) : 0; for (let x = 0; x < 5; x++) p(x, h, z, st || (x === 0 || x === 4 ? B.planks_dark : B.planks_oak)); if (!st) { p(0, h + 1, z, B.fence); p(4, h + 1, z, B.fence); if (z % 5 === 3) for (const x of [0, 4]) { p(x, h + 2, z, B.lamp); for (let y = 0; y < 3; y++) p(x, y, z, B.log_oak); } } }
+  }),
+  make('Ferme', 17, 6, 13, (p) => { // potager arrosé, enclos à portillon et abri à foin
+    const crop = [B.wheat_crop, B.carrot_crop, B.tomato_crop, B.pumpkin_crop]; for (let z = 0; z < 13; z++) for (let x = 0; x < 17; x++) p(x, 0, z, B.grass);
+    for (let z = 2; z < 11; z++) for (let x = 1; x < 7; x++) { const ch = x === 4 && z > 2 && z < 10; p(x, 0, z, ch ? B.water : V(B.farmland, ON)); if (!ch) p(x, 1, z, V(crop[(z - 2) >> 1 & 3], (x + z) % 3 + 1)); } p(4, 1, 2, V(B.scarecrow, S)); p(4, 1, 10, 0); p(4, 0, 10, B.grass);
+    for (let i = 0; i < 9; i++) for (const [x, z] of [[8 + i, 0], [8 + i, 12]]) p(x, 1, z, B.fence); for (let z = 1; z < 12; z++) for (const x of [8, 16]) p(x, 1, z, B.fence); p(8, 1, 6, V(B.gate, W)); p(7, 0, 6, B.gravel);
+    for (let z = 1; z < 5; z++) for (let x = 11; x < 16; x++) { if ((x === 11 || x === 15) && (z === 1 || z === 4)) for (let y = 1; y < 4; y++) p(x, y, z, B.log_oak); p(x, 4, z, V(B.stairs_oak, z < 3 ? S : N)); if (z === 2 || z === 3) p(x, 5, z, B.slab_oak); } p(12, 1, 1, B.hay); p(13, 1, 1, B.hay); p(12, 2, 1, B.hay); p(14, 1, 1, B.chest); p(13, 3, 4, B.lamp);
+    p(10, 1, 9, V(B.trough, S | 3 << 4)); p(11, 1, 9, V(B.trough, S | 3 << 4)); for (let x = 13; x < 15; x++) for (let z = 9; z < 11; z++) p(x, 0, z, B.water);
   }),
   make('Fontaine', 9, 6, 9, (p) => {
     for (let z = 0; z < 9; z++) for (let x = 0; x < 9; x++) { const d = Math.hypot(x - 4, z - 4); if (d > 4.4) continue; p(x, 0, z, B.marble); if (d > 3.3) p(x, 1, z, B.slab_marble); else p(x, 1, z, B.water); }

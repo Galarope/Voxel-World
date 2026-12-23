@@ -8,12 +8,13 @@ import { hashStr } from './noise.js';
 import { Input } from './Input.js';
 import { loadSettings, storeSettings } from './settings.js';
 import { tileColors } from '../render/tiles.js';
-import { initMaterials, uniforms } from '../render/materials.js';
+import { initMaterials, uniforms, setDetail } from '../render/materials.js';
 import { ChunkView } from '../render/ChunkView.js';
 import { Sky } from '../render/Sky.js';
 import { Weather } from '../render/Weather.js';
 import { Effects } from '../render/Effects.js';
-import { Hand, makeIcons } from '../render/items.js';
+import { makeIcons } from '../render/items.js';
+import { Hand } from '../render/Hand.js';
 import { Player } from '../player/Player.js';
 import { Inventory } from '../player/Inventory.js';
 import { BuildTools } from '../build/BuildTools.js';
@@ -28,9 +29,13 @@ import { Discovery } from '../systems/Discovery.js';
 import { Interactions } from '../systems/Interactions.js';
 import { Foes } from '../systems/Foes.js';
 import { Combat } from '../systems/Combat.js';
+import { Gibs } from '../combat/Gibs.js';
 import { Pickups } from '../systems/Pickups.js';
 import { Storage } from '../systems/Storage.js';
 import { Base } from '../systems/Base.js';
+import { Farm } from '../systems/Farm.js';
+import { Post } from '../render/Post.js';
+import { Grass } from '../render/Grass.js';
 import { Audio } from '../audio/Audio.js';
 import { SaveManager } from '../save/SaveManager.js';
 import { UI } from '../ui/UI.js';
@@ -46,7 +51,7 @@ export class Game {
     this.settings = loadSettings(); this.state = 'menu'; this.mode = 'creative'; this.clock = 0; this.hour = 9; this.biome = 'plains'; this.meta = null;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
     r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
-    initMaterials(); this.icons = makeIcons(r);
+    initMaterials(); this.icons = makeIcons(r); this.post = new Post(r);
     this.camera = new THREE.PerspectiveCamera(75, 1, 0.08, 1200); this.audio = new Audio(this.settings); this.save = new SaveManager(this); this.hand = new Hand();
     this.ui = new UI(this); this.input = new Input(this, canvas);
     addEventListener('resize', () => this.resize()); this.resize();
@@ -63,10 +68,10 @@ export class Game {
     const scene = (this.scene = new THREE.Scene()); this.view = new ChunkView(scene); const w = (this.world = new World(meta ? meta.seed : 20261, this.view)); if (edits) w.edits = edits;
     this.sky = new Sky(scene); this.fx = new Effects(scene, w); this.fx.rainTile = T('c_white'); this.fx.fireTile = T('torch_fire'); this.weather = new Weather(scene, w, this.fx, this.audio, this.sky);
     this.player = new Player(this, this.camera); this.audio.ear = this.player; this.inv = new Inventory(this); this.history = new History(this); this.history.attach(w); this.tools = new BuildTools(this, scene);
-    this.signals = new Signals(this); this.physics = new Physics(this); this.explosions = new Explosions(this); this.platforms = new Platforms(this); this.animals = new Animals(this, scene); this.ambience = new Ambience(this); this.discovery = new Discovery(this); this.interactions = new Interactions(this);
-    this.combat = new Combat(this); this.foes = new Foes(this, scene); this.pickups = new Pickups(this); this.storage = new Storage(this); this.base = new Base(this); this.freeze = 0; this.landing = false;
+    this.signals = new Signals(this); this.physics = new Physics(this); this.explosions = new Explosions(this); this.platforms = new Platforms(this); this.farm = new Farm(this); this.animals = new Animals(this, scene); this.ambience = new Ambience(this); this.discovery = new Discovery(this); this.interactions = new Interactions(this);
+    this.combat = new Combat(this); this.foes = new Foes(this, scene); this.gibs = new Gibs(this, scene); this.grass = new Grass(this, scene); this.pickups = new Pickups(this); this.storage = new Storage(this); this.base = new Base(this); this.freeze = 0; this.landing = false;
     // Registre des systèmes : l'ordre est celui des mises à jour. Ajouter une fonctionnalité = ajouter une entrée.
-    this.systems = { platforms: this.platforms, signals: this.signals, physics: this.physics, explosions: this.explosions, interactions: this.interactions, animals: this.animals, ambience: this.ambience, discovery: this.discovery, base: this.base, foes: this.foes, combat: this.combat, pickups: this.pickups, storage: this.storage, weather: { serialize: () => this.weather.serialize(), deserialize: (d) => this.weather.deserialize(d) } };
+    this.systems = { platforms: this.platforms, signals: this.signals, physics: this.physics, explosions: this.explosions, interactions: this.interactions, farm: this.farm, animals: this.animals, ambience: this.ambience, discovery: this.discovery, base: this.base, foes: this.foes, gibs: this.gibs, grass: this.grass, combat: this.combat, pickups: this.pickups, storage: this.storage, weather: { serialize: () => this.weather.serialize(), deserialize: (d) => this.weather.deserialize(d) } };
     const list = Object.values(this.systems), onB = list.filter((s) => s.onBlock), onC = list.filter((s) => s.onChunk); w.listeners.push((...a) => { for (const s of onB) s.onBlock(...a); }); w.onChunk = (c) => { for (const s of onC) s.onChunk(c); };
     if (meta?.sys) for (const k in meta.sys) this.systems[k]?.deserialize?.(meta.sys[k]);
     this.inv.deserialize(meta?.inv); this.inv.onChange = () => { this.hand.setItem(this.tools.handId); this.ui.hotbar(); }; this.hand.id = -1;
@@ -77,7 +82,7 @@ export class Game {
   scenic() { // oriente le premier regard vers l'eau ou le relief
     const g = this.world.gen, s = this.spawn; let best = 0, by = 0; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; let q = 0; for (const d of [12, 24, 40, 64]) { const h = g.column(Math.floor(s.x - Math.sin(a) * d), Math.floor(s.z - Math.cos(a) * d)).h; q += h < 42 ? 3 : d < 30 ? -Math.abs(h - s.y) * 0.6 : Math.min(3, (h - s.y) * 0.12); } if (q > best) { best = q; by = a; } } return by;
   }
-  teardown() { if (!this.world) return; this.world.dispose(); this.tools.dispose(); this.animals.dispose(); this.foes.dispose(); this.weather.dispose(); this.scene.traverse((o) => { o.geometry?.dispose?.(); }); this.sky.sun.shadow.map?.dispose(); this.scene.clear(); this.world = null; }
+  teardown() { if (!this.world) return; this.world.dispose(); this.tools.dispose(); this.animals.dispose(); this.foes.dispose(); this.gibs.dispose(); this.grass.dispose(); this.weather.dispose(); this.scene.traverse((o) => { o.geometry?.dispose?.(); }); this.sky.sun.shadow.map?.dispose(); this.scene.clear(); this.world = null; }
   async start(meta) { // entre dans un monde
     this.audio.start(); this.state = 'loading'; this.ui.loading(meta.name); this.input.lock(); this.booting = true; await this.boot(meta); this.booting = false; this.loadT = 0; if (this.input.locked) this.input.clear();
   }
@@ -120,7 +125,7 @@ export class Game {
   }
   onKeyUp(code) { if (code === 'Tab' && this.ui.wheelOpen) this.ui.closeWheel(); }
 
-  applySettings() { const s = this.settings; this.world?.setRadius(this.meta ? s.dist : Math.min(8, s.dist)); this.sky?.setShadow(s.quality); if (this.fx) this.fx.quality = [0.45, 0.8, 1][s.quality]; this.audio.apply(); this.resize(); storeSettings(s); }
+  applySettings() { const s = this.settings; this.world?.setRadius(this.meta ? s.dist : Math.min(8, s.dist)); this.sky?.setShadow(s.quality); setDetail(s.quality); if (!s.quality) this.post.dispose(); if (this.fx) this.fx.quality = [0.45, 0.8, 1][s.quality]; this.audio.apply(); this.resize(); storeSettings(s); }
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [0.85, 1.25, 2][this.settings.quality])); this.renderer.setSize(w, h, false); if (this.camera) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); } }
 
   frame(now) {
@@ -136,7 +141,7 @@ export class Game {
     if (this.state === 'loading' && !this.booting) { this.loadT += dt; const q = w.progress(3); this.ui.progress(q); p.syncCamera(dt); if (q >= 1 || this.loadT > 25 && w.progress(1) >= 1) this.ready(); }
     if (run || this.state === 'menu') {
       fx.update(dt, this.camera.position);
-      if (run) { this.platforms.update(dt); this.signals.wind(dt); p.update(dt); this.tools.update(dt); for (const k in this.systems) if (k !== 'platforms') this.systems[k].update?.(dt); this.ui.tick(dt); } else { this.animals.update(dt); this.ambience.update(dt); }
+      if (run) { this.platforms.update(dt); this.signals.wind(dt); p.update(dt); this.tools.update(dt); for (const k in this.systems) if (k !== 'platforms') this.systems[k].update?.(dt); this.ui.tick(dt); } else { this.animals.update(dt); this.ambience.update(dt); this.grass.update(); }
       fx.finish(); this.weather.update(dt, this.camera.position, this.biome, p.under);
       if (run && (this.saveT -= dt) <= 0) { this.saveT = 30; this.wantThumb = true; this.save.save(); }
     } else if (this.state === 'pause') { this.tools.preview(false); if (this.saveT > 0 && (this.saveT -= dt) <= 0) { this.saveT = 30; this.save.save(); } }
@@ -148,9 +153,9 @@ export class Game {
     if (s.quality > 0) s.quality--; else if (s.dist > 5) s.dist--; else return; this.applySettings();
   }
   render() {
-    const r = this.renderer; r.info.reset(); r.autoClear = true; r.render(this.scene, this.camera);
+    const r = this.renderer; r.info.reset(); this.sky.cold = this.biome === 'snow' || this.biome === 'mountain'; if (this.settings.quality) this.post.render(this.scene, this.camera, this.view.group, this); else { r.autoClear = true; this.camera.layers.enableAll(); r.render(this.scene, this.camera); }
     if (this.wantThumb) { this.wantThumb = false; try { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const s = r.domElement, k = Math.min(s.width / 16, s.height / 9); c.getContext('2d').drawImage(s, (s.width - k * 16) / 2, (s.height - k * 9) / 2, k * 16, k * 9, 0, 0, 320, 180); this.thumb = c.toDataURL('image/jpeg', 0.72); } catch { /* vignette facultative */ } }
-    if ((this.state === 'play' || this.state === 'panel') && !this.ui.hidden) { this.hand.update(1 / Math.max(20, this.fps), this.player, this.world.lightAt(this.camera.position), this.sky, this.camera.aspect, this.combat.draw); r.autoClear = false; r.clearDepth(); r.render(this.hand.scene, this.hand.cam); }
+    if ((this.state === 'play' || this.state === 'panel') && !this.ui.hidden) { this.hand.armor = this.mode === 'adventure' ? this.combat.armor : 0; this.hand.update(1 / Math.max(20, this.fps), this.player, this.world.lightAt(this.camera.position), this.sky, this.camera.aspect, this.combat.draw); r.autoClear = false; r.clearDepth(); r.render(this.hand.scene, this.hand.cam); }
   }
 }
 export { B, BLOCKS };

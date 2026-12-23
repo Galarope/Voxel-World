@@ -35,6 +35,10 @@ export class Inventory {
     for (const i of order) { const s = this.slots[i]; if (s?.id !== id) continue; const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.slots[i] = null; if (!n) break; }
     this.onChange();
   }
+  /** Remplace un objet tenu par un autre (seau vide ↔ plein) */
+  swap(from, to) { if (this.infinite) { this.creative[this.sel] = to; this.onChange(); return; } const s = this.slots[this.sel]; if (s?.id === from && s.n === 1) { this.slots[this.sel] = { id: to, n: 1 }; this.onChange(); return; } this.take(from, 1); this.give(to, 1); }
+  /** Ajoute au sac, ou dépose au sol si tout est plein */
+  give(id, n = 1) { const rest = this.add(id, n), p = this.g.player; if (rest) this.g.pickups.drop(id, rest, p.pos.x, p.pos.y + 1, p.pos.z); return n - rest; }
   pick(id) { // clic molette
     if (this.infinite) { const i = this.creative.indexOf(id); if (i >= 0) this.select(i); else { this.creative[this.sel] = id; this.onChange(); } return; }
     const i = this.slots.findIndex((s) => s?.id === id); if (i < 0) return; if (i < 9) this.select(i); else { [this.slots[i], this.slots[this.sel]] = [this.slots[this.sel], this.slots[i]]; this.onChange(); }
@@ -49,6 +53,8 @@ export const dropOf = (id) => { const k = BLOCKS[id].key; return k in DROPS ? (D
 
 // Atelier : [résultat, quantité, { ingrédient: n }]
 export const RECIPES = [
+  ['hoe', 1, { planks_oak: 2, cobble: 2 }], ['bucket', 1, { metal: 2 }], ['shears', 1, { metal: 1 }], ['bread', 1, { wheat: 3 }], ['pie', 1, { pumpkin: 1, wheat: 2, egg: 1 }], ['pumpkin_seeds', 3, { pumpkin: 1 }], ['hay', 2, { wheat: 6 }], ['wheat', 3, { hay: 1 }], ...['leaves_oak', 'leaves_birch', 'leaves_pine', 'leaves_autumn', 'leaves_cherry'].map((k) => ['compost', 1, { [k]: 4 }]),
+  ['trough', 1, { planks_oak: 5 }], ['gate', 1, { planks_oak: 3 }], ['sprinkler', 1, { metal: 2, crystal_small: 1 }], ['scarecrow', 1, { pumpkin: 1, hay: 1, planks_oak: 2 }],
   ['planks_oak', 4, { log_oak: 1 }], ['planks_birch', 4, { log_birch: 1 }], ['planks_dark', 4, { log_pine: 1 }], ['torch', 4, { coal_ore: 1, planks_oak: 1 }],
   ['glass', 2, { sand: 2 }], ['stone_bricks', 4, { cobble: 4 }], ['stone', 1, { cobble: 1 }], ['bricks', 4, { dirt: 2, cobble: 2 }], ['metal', 1, { iron_ore: 1 }], ['gold', 1, { gold_ore: 1 }], ['sandstone', 2, { sand: 4 }],
   ['marble', 2, { stone: 1, sand: 1 }], ['slate', 2, { cobble: 2, coal_ore: 1 }], ['lamp', 1, { crystal: 1, planks_oak: 1 }], ['slab_oak', 2, { planks_oak: 1 }], ['slab_stone', 2, { stone_bricks: 1 }], ['slab_brick', 2, { bricks: 1 }], ['slab_marble', 2, { marble: 1 }],

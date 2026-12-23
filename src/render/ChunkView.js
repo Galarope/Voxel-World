@@ -34,7 +34,7 @@ export class ChunkView {
       mesh = c.view[k] = new THREE.Mesh(g, mats[k]);
       mesh.position.set(c.cx * 16, 0, c.cz * 16); mesh.scale.setScalar(1 / 16); mesh.updateMatrix(); mesh.updateMatrixWorld(true); mesh.matrixAutoUpdate = false;
       mesh.castShadow = k === 'opaque'; mesh.receiveShadow = true; mesh.renderOrder = k === 'water' ? 1 : k === 'glass' ? 2 : 0;
-      this.group.add(mesh);
+      mesh.layers.set(k === 'opaque' ? 0 : 1); this.group.add(mesh);
     }
   }
   remove(c) {

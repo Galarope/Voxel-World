@@ -143,6 +143,22 @@ item(112, 'arrow', 'Flèche', 'planks_oak', 'Munition de l’arc — se ramasse 
 item(113, 'potion', 'Potion de soin', 'c_red', 'Rend 8 points de vie');
 item(114, 'gel', 'Gelée', 'gel', 'Sert à préparer des potions');
 
+// — Ferme : cultures (stade 0-3 dans les bits 0-1), équipement, récoltes. Règles : systems/Farm.js
+def(94, 'farmland', 'Terre labourée', ['farmland', 'dirt', 'dirt'], { on: ['farmland_wet', 'dirt', 'dirt'], shape: 'model', snd: 'dirt', hard: 0.3, cat: 'farm', tip: 'Plantez-y des graines ; elle reste humide près de l’eau, sous la pluie ou près d’un arroseur' });
+const crop = (id, key, name, tiles) => plant(id, key, name, tiles, { cat: null, crop: true });
+crop(95, 'wheat_crop', 'Blé', 'wheat_green'); crop(96, 'carrot_crop', 'Carottes', 'crop_leaf'); crop(97, 'tomato_crop', 'Tomates', 'crop_leaf'); crop(98, 'pumpkin_crop', 'Plant de citrouille', 'crop_leaf');
+def(99, 'sprinkler', 'Arroseur', 'metal', { shape: 'model', solid: false, snd: 'metal', hard: 0.2, cat: 'farm', tip: 'Garde la terre humide sur 9 × 9 cases' });
+def(129, 'hay', 'Botte de paille', ['hay_top', 'hay', 'hay_top'], { snd: 'grass', hard: 0.3, cat: 'farm' });
+def(130, 'trough', 'Mangeoire', 'planks_oak', { shape: 'model', orient: 'h4', snd: 'wood', hard: 0.4, cat: 'farm', use: true, tip: 'Remplissez-la de blé, de légumes ou de graines : vos animaux viennent s’y nourrir et font des petits' });
+def(131, 'scarecrow', 'Épouvantail', 'planks_oak', { shape: 'model', orient: 'h4', snd: 'wood', hard: 0.3, cat: 'farm', tip: 'Les cultures poussent plus vite sous sa garde' });
+def(132, 'gate', 'Portillon', 'planks_oak', { shape: 'model', orient: 'h4', snd: 'wood', hard: 0.4, cat: 'farm', use: true, tip: 'Clic droit pour ouvrir — se raccorde aux barrières' });
+const farmItem = (id, key, name, tiles, tip, o = {}) => def(id, key, name, tiles, { shape: 'model', solid: false, item: true, cat: 'farm', snd: 'leaves', tip, ...o });
+farmItem(125, 'hoe', 'Houe', 'metal', 'Clic droit sur l’herbe ou la terre : labourer'); farmItem(122, 'bucket', 'Seau', 'metal', 'Clic droit sur l’eau : la puiser — sur une vache : la traire'); farmItem(123, 'bucket_water', 'Seau d’eau', 'metal', 'Clic droit : verser — sur la terre labourée, arrose 5 × 5 cases'); farmItem(124, 'bucket_milk', 'Seau de lait', 'metal', 'Se boit : rend 5 points de vie', { eat: 5, back: 'bucket' }); farmItem(126, 'shears', 'Cisailles', 'metal', 'Clic droit sur un mouton : prendre sa laine');
+farmItem(115, 'wheat_seeds', 'Graines de blé', 'wheat_green', 'Se plantent dans la terre labourée — les poules en raffolent', { sows: 'wheat_crop' }); farmItem(118, 'pumpkin_seeds', 'Graines de citrouille', 'bread', 'Se plantent dans la terre labourée', { sows: 'pumpkin_crop' });
+farmItem(116, 'carrot', 'Carotte', 'carrot', 'Se plante, se croque, et attire cochons, lapins et capybaras', { sows: 'carrot_crop', eat: 2 }); farmItem(117, 'tomato', 'Tomate', 'tomato', 'Se plante ou se croque', { sows: 'tomato_crop', eat: 2 });
+farmItem(119, 'wheat', 'Blé', 'wheat_gold', 'Pour le pain et la paille — attire moutons et vaches'); farmItem(120, 'bread', 'Pain', 'bread', 'Rend 6 points de vie et met en forme', { eat: 6 }); farmItem(121, 'pie', 'Tarte à la citrouille', 'pumpkin_top', 'Rend 12 points de vie et met en pleine forme', { eat: 12 });
+farmItem(127, 'egg', 'Œuf', 'egg', 'Pour les tartes — lancé au sol, il peut en sortir un poussin'); farmItem(128, 'compost', 'Compost', 'compost', 'Fait gagner un stade à une culture, et fleurir l’herbe');
+
 // — Bloc subdivisé en mini-voxels (voir micro.js)
 def(110, 'micro', 'Mini-voxels', 'stone', { shape: 'micro', cat: null });
 export const microMain = [], microEmit = []; // matériau dominant et lumière de chaque motif, remplis par micro.js
@@ -150,7 +166,7 @@ export const attOf = (v) => (v > 65535 && (v & 255) !== 110 ? 0 : ATT[v & 255]);
 export const matId = (v) => ((v & 255) === 110 ? microMain[v >>> 8] || 3 : v & 255);
 export const matOf = (v) => BLOCKS[matId(v)]; // bloc représentatif : sons, particules, dureté
 
-export const CATEGORIES = [['nature', 'Nature'], ['build', 'Construction'], ['color', 'Couleurs'], ['mech', 'Mécanismes']];
+export const CATEGORIES = [['nature', 'Nature'], ['build', 'Construction'], ['color', 'Couleurs'], ['farm', 'Ferme'], ['mech', 'Mécanismes']];
 
 // — Tables plates pour les boucles chaudes (indexées par id)
 const u8 = (f) => Uint8Array.from({ length: 256 }, (_, i) => (BLOCKS[i] ? f(BLOCKS[i]) : 0));
