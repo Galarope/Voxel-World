@@ -1,0 +1,28 @@
+// Carnet de découvertes : biomes, lieux, créatures. Aucun objectif imposé, juste le plaisir de trouver.
+import { BIOMES } from '../world/generator.js';
+import { STRUCTURES } from '../world/structures.js';
+import { KINDS } from './Animals.js';
+import { FOES } from '../combat/foes.js';
+
+export const ENTRIES = [
+  ...Object.values(BIOMES).map((b) => ['biome_' + b.key, b.name, 'Biomes']),
+  ...STRUCTURES.map((s) => ['place_' + s.key, s.name, 'Lieux']), ['cave', 'Grottes profondes', 'Lieux'], ['summit', 'Toit du monde', 'Lieux'], ['chest', 'Premier trésor', 'Lieux'],
+  ...Object.entries(KINDS).map(([k, v]) => ['pet_' + k, v.name, 'Amis']),
+  ...Object.entries(FOES).map(([k, v]) => ['foe_' + k, v.name, 'Ennemis']),
+];
+/** Les ennemis n'entrent au carnet qu'en mode Aventure */
+export const entriesFor = (mode) => ENTRIES.filter((e) => mode === 'adventure' || e[2] !== 'Ennemis');
+export class Discovery {
+  constructor(game) { this.g = game; this.found = {}; this.t = 3; }
+  find(key, title, sub) { if (this.found[key]) return; this.found[key] = Date.now(); this.g.ui.discover(title, sub, ...this.count()); this.g.audio.discover(); }
+  count() { const l = entriesFor(this.g.mode); return [l.filter((e) => this.found[e[0]]).length, l.length]; }
+  update(dt) {
+    this.t -= dt; if (this.t > 0) return; this.t = 0.7; const { g } = this, p = g.player.pos, w = g.world, b = w.gen.biomeAt(p.x, p.z); g.biome = b; const x = Math.floor(p.x), z = Math.floor(p.z), top = w.topY(x, z);
+    if (p.y < 34 && p.y < top - 8) { this.find('cave', 'Grottes profondes', 'Les cristaux brillent dans le noir'); return; }
+    if (p.y > 92 && p.y < top + 3 && b === 'mountain') this.find('summit', 'Toit du monde', 'La vue valait bien l’ascension');
+    if (Math.abs(p.y - top) < 12) this.find('biome_' + b, BIOMES[b].name, 'Nouveau biome découvert');
+    for (let rz = -1; rz <= 1; rz++) for (let rx = -1; rx <= 1; rx++) { const s = w.gen.region(Math.floor(p.x / 104) + rx, Math.floor(p.z / 104) + rz); if (s && Math.hypot(s.x - p.x, s.z - p.z) < s.kind.r + 7 && Math.abs(p.y - s.y) < 18) this.find('place_' + s.kind.key, s.kind.name, 'Lieu découvert'); }
+  }
+  serialize() { return this.found; }
+  deserialize(d) { this.found = d || {}; }
+}

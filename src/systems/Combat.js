@@ -1,0 +1,114 @@
+// Le joueur en mode Aventure : armes, attaques spéciales, flèches, vie, armure, mort et améliorations.
+import { raycast, rayBox, aabb } from '../player/physics.js';
+import { B, BLOCKS, T, matOf } from '../world/blocks.js';
+import { ARMOR, COSTS, HEAL, TIER_DMG, WEAPONS } from '../combat/weapons.js';
+
+const HURT = [0.6, 1, 1.4]; // réglage « Ennemis »
+const KIT = [['crate', 1], ['torch', 12], ['arrow', 40], ['planks_oak', 32], ['potion', 2]];
+const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+export class Combat {
+  constructor(game) {
+    this.g = game; this.max = 20; this.hp = 20; this.lv = { sword: 0, hammer: 0, bow: 0, pick: 0 }; this.armor = 0; this.sel = 0; this.cd = 0; this.draw = 0; this.spec = [0, 0, 0]; this.safe = 0; this.calm = 99; this.pending = null; this.flip = 1; this.kit = false; this.grave = null; this.target = null; this.seen = 0;
+    this.shots = []; this.stuck = []; this.tile = { shaft: T('planks_oak'), tip: T('metal'), tail: T('c_white'), hot: T('torch_fire'), rock: T('stone'), red: T('c_red'), pink: T('essence') };
+  }
+  get on() { return this.g.mode === 'adventure'; }
+  get armed() { return this.on && this.g.tools.hand === 'weapon'; }
+  get alive() { return this.on && this.hp > 0 && this.g.state !== 'dead'; }
+  get weapon() { return WEAPONS[this.sel]; }
+  get handId() { return `w:${this.weapon.key}:${this.lv[this.weapon.key]}`; }
+  /** Entrée dans le mode : équipement de départ, une seule fois par monde */
+  enter() { if (this.kit) return; this.kit = true; for (const [k, n] of KIT) this.g.inv.add(B[k], n); }
+  select(i) { if (i === this.sel) return; this.sel = i; this.draw = 0; this.pending = null; if (this.armed) { this.g.inv.onChange(); this.g.ui.setTool(this.g.tools.tool); this.g.audio.ui('tick'); } }
+  power(i = this.sel) { const w = WEAPONS[i]; return w.dmg * TIER_DMG[this.lv[w.key]]; }
+
+  // — Vie
+  hurt(n, from, label, knock = 5) {
+    const { g } = this; if (!this.alive || this.safe > 0) return; n *= HURT[g.settings.danger ?? 1] * ARMOR.cut[this.armor]; this.hp -= n; this.safe = 0.45; this.calm = 0; g.fx.shake = Math.min(1.1, g.fx.shake + 0.25 + n * 0.05); g.audio.hurt(); g.ui.adv.hurt(n);
+    if (from) { const p = g.player, dx = p.pos.x - from.x, dz = p.pos.z - from.z, l = Math.hypot(dx, dz) + 0.1; if (!p.flying) { p.vel.x += dx / l * knock; p.vel.z += dz / l * knock; if (p.onGround) p.vel.y = Math.min(6, 2 + knock * 0.3); p.onGround = false; } } if (this.hp <= 0) this.die(label);
+  }
+  heal(n) { if (this.hp >= this.max) return false; this.hp = Math.min(this.max, this.hp + n); return true; }
+  drink() { const { g } = this; if (!this.alive) return; if (!g.inv.count(B.potion)) return g.ui.toast('Plus de potion : l’atelier en prépare avec de la gelée et un coquelicot', 'warn'); if (!this.heal(HEAL)) return g.ui.toast('Votre vie est déjà pleine'); g.inv.take(B.potion, 1); g.audio.heal(); const p = g.player.pos; g.fx.hearts(p.x + g.player.forward[0], p.y + 1, p.z + g.player.forward[2], 6); }
+  landed(vy) { if (this.on && vy < -15) this.hurt((-vy - 14) * 0.95, null, 'Tombé de trop haut'); }
+  die(label = 'Vaincu') { // tout ce qu'on porte reste sur place ; armes, armure et coffres sont conservés
+    const { g } = this, p = g.player.pos, y = Math.max(p.y, 2); this.hp = 0; this.draw = 0; this.pending = null; let n = 0; g.inv.slots.forEach((s, i) => { if (!s) return; n += s.n; g.pickups.drop(s.id, s.n, p.x + (Math.random() - 0.5) * 1.6, y + 0.6, p.z + (Math.random() - 0.5) * 1.6, { grave: true }); g.inv.slots[i] = null; }); g.inv.used.clear();
+    this.grave = n ? { x: p.x, y, z: p.z } : this.grave; g.stats.deaths = (g.stats.deaths || 0) + 1; g.foes.fell = true; for (const f of g.foes.list) { f.aggro = 0; f.wind = 0; } g.audio.death(); g.over(label, n);
+  }
+  revive() { this.hp = this.max; this.safe = 2.5; this.calm = 99; this.shots.length = 0; }
+
+  // — Attaques
+  axes() { const d = this.g.player.forward, r = norm([-d[2], 0, d[0]]), u = cross(r, d); return { d, r, u }; }
+  /** Ennemi à portée de coup, sans mur entre les deux */
+  front(reach = this.weapon.reach || 3.3, wide = 0.5) { const { g } = this, e = g.player.eye, o = [e.x, e.y, e.z], d = g.player.forward, wall = g.tools.hit?.t ?? Infinity, h = g.foes.pick(o, d, reach, wide); return h && h.t < wall + 0.35 && g.foes.sightline(o, h.point) ? h : null; }
+  /** Clics quand une arme est en main ; dt, bouton gauche tenu, clic gauche, clic droit, bloc visé */
+  control(dt, L, l1, r1, h) {
+    const { g } = this, W = this.weapon; if (r1) { if (h && g.tools.usable(h)) g.tools.use(h); else this.special(); }
+    if (W.key === 'bow') {
+      if (this.draw > 0 && !L) { const q = this.draw; this.draw = 0; g.ui.mining(0); if (q > 0.12) this.loose(q); } else if (L && this.cd <= 0) { if (!this.draw) { if (!l1) return; if (!g.inv.count(B.arrow)) { g.ui.toast('Plus de flèches : l’atelier en fabrique avec des planches et des pavés', 'warn'); return; } g.audio.stretch(); } this.draw = Math.min(1, this.draw + dt / W.draw); g.ui.mining(Math.max(0.01, this.draw)); }
+      return;
+    }
+    const f = this.cd <= 0 || this.pending ? this.front() : null; if (L && this.cd <= 0 && (f || l1)) this.swing();
+  }
+  /** Vitesse de la pioche : la pierre et le métal sont son affaire ; la forge l'améliore */
+  mineRate(b) { return (['stone', 'metal', 'glass'].includes(b.snd) ? 2 : 1.4) * (this.on ? TIER_DMG[this.lv.pick] ** 0.7 : 1); }
+  swing() { const W = this.weapon; this.cd = W.cd; this.flip = -this.flip; this.pending = { t: W.wind, W, i: this.sel, flip: this.flip }; this.g.hand.attack(W.key, W.cd, this.flip); this.g.audio.whoosh(W.key === 'hammer' ? 0.55 : 1.15); this.g.tools.mine = 0; this.g.ui.mining(0); }
+  land({ W, i, flip }) {
+    const { g } = this, { d, r, u } = this.axes(), first = this.front(W.reach + 0.3, 0.6); if (!first) return this.clink(); const a = flip * 0.55, side = W.key === 'sword' ? r.map((q, k) => (q * Math.cos(a) - u[k] * Math.abs(Math.sin(a))) * flip) : [0, -1, 0], S = W.key === 'sword' ? side : r, N = norm(cross(S, d)), e = g.player.eye, o = [e.x, e.y, e.z];
+    const strike = (h, k) => { const res = g.foes.hit(h.f, { dmg: this.power(i) * k, type: W.key, point: h.point, dir: d, side, axes: W.bite(d, S, N), knock: W.knock * k, stun: W.stun, part: h.part, core: h.core }); this.feedback(h.f, res); return res; }; const res = strike(first, 1); g.audio.impact(W.key, res.crit); g.freeze = res.crit || W.key === 'hammer' ? 0.07 : 0.03; if (W.key === 'hammer') g.fx.shake = Math.max(g.fx.shake, 0.35);
+    let n = 1; for (const f of g.foes.near(e.x, e.y - 0.6, e.z, W.reach)) { if (f === first.f || n >= W.max) continue; const v = [f.pos.x - e.x, f.pos.z - e.z], l = Math.hypot(...v) || 1, q = Math.acos(Math.max(-1, Math.min(1, (v[0] * d[0] + v[1] * d[2]) / l / (Math.hypot(d[0], d[2]) || 1)))); if (q > W.arc) continue; const h = f.body.closest(o, norm([v[0], f.pos.y + f.h * 0.6 - e.y, v[1]]), W.reach + 0.4, 0.6); if (h && g.foes.sightline(o, h.point)) { n++; strike({ ...h, f }, 0.75); } }
+    if (W.splash) for (const f of g.foes.near(...first.point, W.splash)) if (f !== first.f) this.strikeAll(f, first.point, 0.5, 'hammer', W);
+  }
+  /** Une arme sur un bloc : ça tinte, rien ne casse */
+  clink() { const { g } = this, h = g.tools.hit; if (!h || h.t > 3.4) return; g.audio.hit(matOf(h.v).snd); for (let i = 0; i < 4; i++) g.fx.chip(h.point, h.n, h.v); g.tools.hint(`Les armes ne cassent pas les blocs : prenez la pioche, touche ${g.tools.pickKey}`); }
+  /** Coup venu d'un point (éclaboussure, onde, explosion) */
+  strikeAll(f, c, k, type, W, base = this.power(1)) { const p = [Math.max(f.pos.x - f.hw, Math.min(f.pos.x + f.hw, c[0])), Math.max(f.pos.y + 0.1, Math.min(f.pos.y + f.h, c[1])), Math.max(f.pos.z - f.hw, Math.min(f.pos.z + f.hw, c[2]))], dir = norm([f.pos.x - c[0], 0.15, f.pos.z - c[2]]), res = this.g.foes.hit(f, { dmg: base * k, type, point: p, dir, axes: [[[1, 0, 0], 0.4], [[0, 1, 0], 0.4], [[0, 0, 1], 0.4]], knock: W?.knock ?? 9, stun: W?.stun }); this.feedback(f, res); return res; }
+  feedback(f, res) { if (!res.d) return; this.target = f; this.seen = 4; this.g.ui.adv.mark(res); }
+  special() {
+    const { g } = this, i = this.sel, W = this.weapon, p = g.player; if (this.spec[i] > 0) return g.ui.toast(`${W.special} : encore ${Math.ceil(this.spec[i])} s`); const e = p.eye, c = [e.x, e.y - 0.5, e.z];
+    if (W.key === 'bow') { if (!g.inv.take(B.arrow, 1)) return g.ui.toast('Il faut une flèche', 'warn'); this.draw = 0; this.loose(1, true); } else if (W.key === 'sword') {
+      g.hand.attack('spin', 0.5, 1); g.audio.whoosh(1.4); g.audio.whoosh(0.9); for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283; g.fx.spawn({ x: e.x + Math.cos(a) * 2.6, y: e.y - 0.55, z: e.z + Math.sin(a) * 2.6, vx: -Math.sin(a) * 6, vz: Math.cos(a) * 6, tile: this.tile.tail, glow: 0.8, g: 0, drag: 3, life: 0.35, size: 0.13, hit: false }); }
+      for (const f of g.foes.near(...c, 3.7)) if (g.foes.sightline([e.x, e.y, e.z], [f.pos.x, f.pos.y + f.h * 0.6, f.pos.z])) { const v = norm([f.pos.x - e.x, 0, f.pos.z - e.z]), s = [-v[2], 0, v[0]], h = f.body.closest([e.x, f.pos.y + f.h * 0.62, e.z], v, 5, 1.2); if (h) this.feedback(f, g.foes.hit(f, { dmg: this.power(0) * 1.6, type: 'sword', point: h.point, dir: v, side: s, axes: W.bite(v, s, [0, 1, 0]), knock: 8, part: h.part })); }
+    } else {
+      g.hand.attack('hammer', 0.8, 1); this.pending = { t: 0.26, slam: true }; this.cd = W.cd;
+    } this.spec[i] = W.scd;
+  }
+  slam() { const { g } = this, p = g.player.pos, v = g.world.get(Math.floor(p.x), Math.floor(p.y - 0.3), Math.floor(p.z)) || B.stone; g.audio.stomp(p.x, p.y, p.z); g.audio.impact('hammer', true); g.fx.shake = 0.9; g.freeze = 0.06; for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; g.fx.spawn({ x: p.x + Math.cos(a) * 0.8, y: p.y + 0.1, z: p.z + Math.sin(a) * 0.8, vx: Math.cos(a) * 9, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * 9, tile: BLOCKS[matOf(v).id].tiles[0], g: 14, drag: 2, life: 0.7, size: 0.16 }); } for (const f of g.foes.near(p.x, p.y + 0.6, p.z, 5)) { this.strikeAll(f, [p.x, p.y + 0.3, p.z], 1.1, 'hammer', { knock: 13, stun: 1.3 }); if (!f.dead) f.vel.y = 6; } }
+  /** Dégâts d'explosion. player: false épargne le joueur ; skip : ennemi ignoré */
+  blast(x, y, z, r, dmg, { player = true, skip = null, label = 'Pris dans une explosion' } = {}) { const { g } = this; for (const f of g.foes.near(x, y, z, r)) if (f !== skip) { const q = Math.hypot(f.pos.x - x, f.pos.y + f.h / 2 - y, f.pos.z - z); this.strikeAll(f, [x, y, z], Math.max(0.25, 1 - Math.max(0, q - f.hw) / (r * 1.15)), 'blast', null, dmg); } if (!player || !this.alive) return; const p = g.player.pos, q = Math.hypot(p.x - x, p.y + 0.9 - y, p.z - z); if (q < r) this.hurt(dmg * (1 - q / r * 0.75), { x, z }, label, 9); }
+
+  // — Projectiles
+  loose(q, hot = false) { const { g } = this, e = g.player.eye, d = g.player.forward, sp = 16 + 30 * q; if (!hot && !g.inv.take(B.arrow, 1)) return; this.cd = this.weapon.cd; const { r } = this.axes(); this.launch({ x: e.x + d[0] * 0.4 + r[0] * 0.1, y: e.y + d[1] * 0.4 - 0.1, z: e.z + d[2] * 0.4 + r[2] * 0.1, v: d.map((k) => k * sp), g: 11, dmg: this.power(2) * (0.3 + 0.7 * q), hot, full: q >= 1 }); g.audio.bow(0.7 + q * 0.5); g.hand.attack('bow', 0.25, 1); }
+  launch(s) { if (this.shots.length < 120) this.shots.push({ t: 0, ...s }); }
+  fly(dt) {
+    const { g } = this, w = g.world, me = g.player; let n = 0;
+    for (const s of this.shots) {
+      s.t += dt; s.v[1] -= s.g * dt; const L = Math.hypot(...s.v), d = s.v.map((q) => q / L), len = L * dt, o = [s.x, s.y, s.z], wall = raycast(w, o, d, len, true); let max = wall ? wall.t : len, done = !!wall || s.t > 8 || s.y < -5;
+      if (s.foe) { const a = aabb(me), r = this.alive && rayBox(o, d, a.map((q, i) => q + (i < 3 ? -0.05 : 0.05))); if (r && r[0] <= max) { this.hurt(s.dmg, { x: s.x - d[0], z: s.z - d[2] }, s.label, s.rock ? 9 : 3); done = true; if (s.rock) this.crash(s); continue; } } else {
+        const h = g.foes.pick(o, d, max); if (h) { const f = h.f; if (s.hot) { this.burst(h.point); continue; } const { r, u } = this.frame(d), res = g.foes.hit(f, { dmg: s.dmg, type: 'bow', point: h.point, dir: d, axes: WEAPONS[2].bite(d, r, u), knock: s.full ? 4.5 : 2.5, part: h.part, core: h.core }); if (!s.turret) { this.feedback(f, res); g.audio.impact('bow', res.crit); f.arrows++; } continue; }
+      }
+      if (done) { if (wall) { const p = [wall.point.x, wall.point.y, wall.point.z]; if (s.rock) { s.x = p[0]; s.y = p[1]; s.z = p[2]; this.crash(s); } else if (s.hot) this.burst(p); else { g.audio.thunk(...p); g.fx.chip(wall.point, wall.n, wall.v); if (this.stuck.push({ p: p.map((q, i) => q - d[i] * 0.22), d, t: 0, own: !s.foe && !s.turret }) > 70) this.stuck.shift(); } } continue; }
+      s.x += d[0] * len; s.y += d[1] * len; s.z += d[2] * len; this.shots[n++] = s; if (s.rock) { const l = g.fx.light(s.x, s.y, s.z); g.fx.big.addVoxel(B.slate, s.x, s.y, s.z, 0.75, l[0], l[1], 0, 1, s.t * 5, s.t * 4); } else this.drawArrow([s.x, s.y, s.z], d, s.hot); if (s.hot && Math.random() < 0.8) g.fx.sparks(s.x, s.y, s.z, this.tile.hot, 1, 0.6, 0.4);
+    }
+    this.shots.length = n; const p = me.pos; this.stuck = this.stuck.filter((a) => { a.t += dt; if (a.t > 90 || Math.abs(a.p[0] - p.x) + Math.abs(a.p[2] - p.z) > 90) return false; if (a.own && a.t > 0.4 && this.alive && Math.hypot(a.p[0] - p.x, a.p[1] - p.y - 0.8, a.p[2] - p.z) < 1.5 && g.inv.add(B.arrow, 1) === 0) { g.audio.pickup(); return false; } this.drawArrow(a.p, a.d); return true; });
+  }
+  frame(d) { const r = norm(Math.abs(d[1]) > 0.98 ? [1, 0, 0] : [-d[2], 0, d[0]]); return { r, u: cross(r, d) }; }
+  drawArrow(p, d, hot) { const b = this.g.fx.batch, l = this.g.fx.light(...p), a = Math.atan2(-d[1], d[2]), y = Math.asin(Math.max(-1, Math.min(1, d[0]))), at = (k, s, len, t, gl) => b.add(p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k, s, s, len, a, y, 0, t, t, t, l[0], l[1], gl); at(0, 0.035, 0.6, this.tile.shaft, 0.05); at(0.31, 0.075, 0.1, hot ? this.tile.hot : this.tile.tip, hot ? 1 : 0.1); at(-0.25, 0.09, 0.13, this.tile.tail, 0.05); }
+  crash(s) { const { g } = this; g.fx.burst(s.x - 0.5, s.y - 0.5, s.z - 0.5, B.slate, 22); g.audio.stomp(s.x, s.y, s.z); g.fx.shake = Math.max(g.fx.shake, 0.3); }
+  burst(p) { const { g } = this; g.fx.explosion(...p, 2.2); g.audio.explosion(...p, 2); this.blast(...p, 3.6, this.power(2) * 1.5, { player: false }); } // sans abîmer les blocs
+
+  // — Améliorations
+  tier(k) { return k === 'armor' ? this.armor : this.lv[k]; }
+  cost(k) { const t = this.tier(k) + 1; return t > 3 ? null : (k === 'armor' ? ARMOR.costs : COSTS)[t].map(([b, n]) => [B[b], n]); }
+  upgrade(k) { const c = this.cost(k), { inv } = this.g; if (!c || c.some(([id, n]) => inv.count(id) < n)) return false; for (const [id, n] of c) inv.take(id, n); if (k === 'armor') this.armor++; else this.lv[k]++; inv.onChange(); this.g.audio.forge(); return true; }
+
+  update(dt) {
+    const { g } = this; if (!this.on) { this.shots.length = this.stuck.length = 0; this.draw = 0; return; }
+    this.cd = Math.max(0, this.cd - dt); this.safe = Math.max(0, this.safe - dt); this.calm += dt; this.spec = this.spec.map((s) => Math.max(0, s - dt)); if (!this.armed || g.state !== 'play') { this.draw = 0; if (g.state !== 'play') this.pending = null; }
+    if (this.pending && (this.pending.t -= dt) <= 0) { const q = this.pending; this.pending = null; if (q.slam) this.slam(); else this.land(q); }
+    if (this.alive && this.hp < this.max) { const home = g.base.close(g.player.pos, 12); if (this.calm > (home ? 3 : 7)) this.hp = Math.min(this.max, this.hp + dt * (home ? 1.6 : 0.45)); }
+    if (this.grave && Math.hypot(this.grave.x - g.player.pos.x, this.grave.y - g.player.pos.y, this.grave.z - g.player.pos.z) < 3 && this.alive) this.grave = null; this.fly(dt);
+    if ((this.seen -= dt) <= 0 || this.target?.dead) { if (this.target && this.seen <= 0) this.target = null; } if (this.alive) { const e = g.player.eye, h = g.foes.pick([e.x, e.y, e.z], g.player.forward, Math.min(26, (g.tools.hit?.t ?? 26))); if (h) { this.target = h.f; this.seen = Math.max(this.seen, 0.6); } this.aim = !!h; }
+  }
+  serialize() { return { hp: this.hp, lv: this.lv, armor: this.armor, sel: this.sel, kit: this.kit, guided: this.guided, grave: this.grave }; }
+  deserialize(d) { if (!d) return; this.hp = d.hp ?? 20; Object.assign(this.lv, d.lv); this.armor = d.armor | 0; this.sel = d.sel | 0; this.kit = !!d.kit; this.guided = !!d.guided; this.grave = d.grave || null; }
+}
