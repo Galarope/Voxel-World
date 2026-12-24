@@ -4,6 +4,7 @@ import { B, attOf, OPAQUE, emission } from './blocks.js';
 import { Noise, rng, hash2, rand2, clamp, lerp, smooth } from '../core/noise.js';
 import { blocked } from './micro.js';
 import { STRUCTURES } from './structures.js';
+import { buildDungeon, buildShrine, dungeonRegion, planDungeon } from './sites.js';
 
 export const BIOMES = {
   plains: { name: 'Prairie fleurie', top: 'grass', trees: 0.05, kinds: [['oak', 3], ['birch', 1]], grass: 0.16, flowers: 0.035 },
@@ -23,8 +24,9 @@ for (const k in BIOMES) BIOMES[k].key = k;
 const TREE_CELL = 5, REGION = 104;
 
 export class Generator {
-  constructor(seed) {
-    this.seed = seed >>> 0;
+  /** sites : sanctuaires (voir planSites) ; dungeons : creuser aussi des donjons ; avoid : chunks où ne rien ajouter */
+  constructor(seed, { sites = [], dungeons = false, avoid = [] } = {}) {
+    this.seed = seed >>> 0; this.sites = sites; this.deep = dungeons; this.avoid = new Set(avoid); this.dens = new Map();
     const n = (i) => new Noise((this.seed + i * 7919) >>> 0);
     this.nc = n(1); this.nh = n(2); this.nm = n(3); this.nt = n(4); this.nw = n(5); this.c1 = n(6); this.c2 = n(7); this.c3 = n(8);
     this.cols = new Map(); this.regions = new Map();
@@ -90,6 +92,16 @@ export class Generator {
     this.regions.set(key, s);
     return s;
   }
+  /** Point de départ, mis en cache */
+  get start() { return this.findSpawn(); }
+  /** Salle de donjon en ce point → { d, room } ou null */
+  roomAt(x, y, z) { for (const d of this.dungeonsNear(x, z, 0)) for (const q of d.rooms) if (Math.abs(x - q.x) <= q.rx + 1 && Math.abs(z - q.z) <= q.rz + 1 && y >= q.y - 5 && y <= q.y + q.h + 1) return { d, room: q }; return null; }
+  /** Cette case appartient-elle à la grille d'un trésor ? */
+  gateAt(x, y, z) { return this.dungeonsNear(x, z, 0).some((d) => d.links.some((l) => { if (!l.gate || y < l.a.y || y > l.a.y + 4) return false; const dx = Math.sign(l.b.x - l.a.x), dz = Math.sign(l.b.z - l.a.z); return Math.abs(x - l.a.x - dx * 7) <= (dz ? 2 : 0) && Math.abs(z - l.a.z - dz * 7) <= (dx ? 2 : 0); })); }
+  /** Donjon de la région (rx, rz), ou null */
+  dungeon(rx, rz) { if (!this.deep) return null; const k = rx + ',' + rz; let d = this.dens.get(k); if (d === undefined) this.dens.set(k, (d = planDungeon(this, rx, rz))); return d; }
+  dungeonsNear(x, z, m) { if (!this.deep) return []; const [a, b] = dungeonRegion(x - m, z - m), [c, e] = dungeonRegion(x + m, z + m), out = []; for (let j = b; j <= e; j++) for (let i = a; i <= c; i++) { const d = this.dungeon(i, j); if (d) out.push(d); } return out; }
+  nearSite(x, z, m) { return !this.finding && this.sites.some((s) => Math.hypot(s.x - x, s.z - z) < 20 + m) || !this.finding && this.dungeonsNear(x, z, 6).some((d) => Math.abs(d.x - x) < 6 + m && Math.abs(d.z - z) < 6 + m); }
   nearStructure(x, z, m) {
     const s = this.region(Math.floor(x / REGION), Math.floor(z / REGION));
     return s && !s.kind.floating && Math.abs(x - s.x) < s.kind.r + m && Math.abs(z - s.z) < s.kind.r + m;
@@ -164,6 +176,7 @@ export class Generator {
         const s = this.region(rx, rz);
         if (s && s.x + 16 >= X && s.x - 16 < X + 16 && s.z + 16 >= Z && s.z - 16 < Z + 16) s.kind.build({ ...s, put, r: rng(s.seed), ground: (dx, dz) => this.column(s.x + dx, s.z + dz).h, V, tree: (x, y, z, t, k) => TREES[t](put, x, y, z, rng(k)) });
       }
+    const hit = (x0, z0, x1, z1) => x1 >= X && x0 < X + 16 && z1 >= Z && z0 < Z + 16; for (const s of this.sites) if (hit(s.x - 21, s.z - 21, s.x + 21, s.z + 21)) buildShrine(s, put, this.seed); for (const d of this.dungeonsNear(X + 8, Z + 8, 34)) if (hit(d.x - d.r, d.z - d.r, d.x + d.r, d.z + d.r)) buildDungeon(d, put, hit);
     const light = initialLight(blocks);
     return { blocks, light };
   }
@@ -217,7 +230,7 @@ export class Generator {
     const x = gx * TREE_CELL + (r() * 4 | 0), z = gz * TREE_CELL + (r() * 4 | 0), c = this.column(x, z), bio = BIOMES[c.biome];
     const dens = c.biome === 'plains' || c.biome === 'savanna' ? bio.trees : bio.trees * (0.75 + 0.5 * this.nw.n2(x / 40, z / 40));
     if (r() > dens || c.h <= SEA || c.ent || (c.biome === 'mountain' && c.h > 86)) return;
-    if (this.nearStructure(x, z, 3)) return;
+    if (this.nearStructure(x, z, 3) || this.nearSite(x, z, 1)) return;
     let tot = 0; for (const k of bio.kinds) tot += k[1];
     let q = r() * tot, kind = null;
     for (const k of bio.kinds) { q -= k[1]; if (q <= 0) { kind = k[0]; break; } }
@@ -228,7 +241,9 @@ export class Generator {
 
   biomeAt(x, z) { return this.column(Math.floor(x), Math.floor(z)).biome; }
 
-  findSpawn() {
+  /** Ne dépend ni des sanctuaires ni des donjons, qui se placent d'après lui */
+  findSpawn() { if (!this.s0) { this.finding = true; this.s0 = this.seekSpawn(); this.finding = false; } return this.s0; }
+  seekSpawn() {
     for (let i = 0; i < 900; i++) {
       const a = i * 2.4, d = 6 * Math.sqrt(i) * 1.6, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d), c = this.column(x, z);
       if ((c.biome === 'plains' || c.biome === 'forest' || c.biome === 'cherry') && c.h > SEA + 2 && c.h < SEA + 16 && !c.ent && !this.nearStructure(x, z, 4)) {

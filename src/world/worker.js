@@ -5,7 +5,7 @@ import { meshChunk, transfers } from './mesher.js';
 
 let gen = null;
 onmessage = ({ data: m }) => {
-  if (m.type === 'init') { gen = new Generator(m.seed); return; }
+  if (m.type === 'init') { gen = new Generator(m.seed, m.opts); return; }
   if (m.type === 'patterns') { appendPatterns(m.bytes); return; }
   if (m.type === 'gen') {
     const r = gen.generate(m.cx, m.cz);

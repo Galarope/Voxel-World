@@ -56,4 +56,22 @@ for (const b of BLOCKS) if (b && b.id && b.key !== 'micro') { assert.ok(meshSing
   for (let i = 0; i < 2000; i++) { const q = new Uint8Array(64).map(() => (Math.random() < 0.5 ? 0 : [B.stone, B.glass, B.c_red][Math.random() * 3 | 0])); bl[PP * (60 + (i >> 8)) + ((i >> 4 & 15) + 1) * P + (i & 15) + 1] = M.intern(q); }
   const t = performance.now(), mm = meshChunk(bl, li, ny); console.log('mini-voxels : 2000 blocs aléatoires (pire cas) maillés en ' + (performance.now() - t).toFixed(0) + ' ms, ' + mm.opaque.n / 4 + ' quads');
 }
+// Voyage : tout objet cité existe ; sites et donjons d'un monde
+{
+  const { SHRINES, planSites } = await import('../src/world/sites.js'), { chunkKey } = await import('../src/world/constants.js'), read = async (f) => (await import('node:fs')).readFileSync(new URL(f, import.meta.url), 'utf8');
+  const names = new Set(BLOCKS.filter(Boolean).map((b) => b.key)); for (const S of Object.values(SHRINES)) for (const k of [...S.offer.map((o) => o[0]), ...S.floor, S.post, S.top, S.wall]) assert.ok(names.has(k), 'sanctuaire : ' + k);
+  for (const f of ['Village', 'Travel', 'Loot']) { const src = await read(`../src/systems/${f}.js`); for (const [, k] of src.matchAll(/\['([a-z_]+)', \d/g)) assert.ok(names.has(k), f + ' : ' + k); }
+  for (const seed of [777, 31337]) {
+    const g0 = new Generator(seed), sites = planSites(g0), s0 = g0.findSpawn(); assert.equal(sites.length, 5, 'sites'); for (const s of sites) assert.ok(Math.hypot(s.x - s0.x, s.z - s0.z) > 150 && s.y > 42, s.key);
+    const g = new Generator(seed, { sites, dungeons: true }), d = g.dungeonsNear(s0.x, s0.z, 500)[0]; assert.ok(d, 'donjon'); const ch = new Map(), get = (x, y, z) => { const k = (x >> 4) + ',' + (z >> 4); if (!ch.has(k)) ch.set(k, g.generate(x >> 4, z >> 4).blocks); return ch.get(k)[idx(x & 15, y, z & 15)]; };
+    const wide = (id) => id === B.phantom || collision(id).some((b) => b[4] > 0.6), reach = (open) => { const solid = (x, y, z) => { const v = get(x, y, z); return (v & 255) === B.phantom ? !open : wide(v); }, floor = (x, y, z) => (get(x, y - 1, z) & 255) === B.phantom || collision(get(x, y - 1, z)).length || collision(get(x, y, z)).length, q = [[d.x + 3, d.y + 1, d.z]], seen = new Set([q[0].join()]); for (let i = 0; i < q.length && i < 60000; i++) { const [x, y, z] = q[i]; if (Math.abs(x - d.x) > 24 || Math.abs(z - d.z) > 24) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const k of [1, 0, -1, -2, -3]) { const X = x + a, Y = y + k, Z = z + b, id = [X, Y, Z].join(); if (seen.has(id) || solid(X, Y, Z) || solid(X, Y + 1, Z) || !floor(X, Y, Z) || (k > 0 && solid(x, y + 2, z)) || (k < 0 && solid(X, y + 1, Z))) continue; seen.add(id); q.push([X, Y, Z]); } } return (x, y, z) => [0, 1, 2].some((i) => seen.has([x, y + i, z].join())); };
+    const shut = reach(false), open = reach(true), v = d.rooms.find((q) => q.type === 'vault'), F = v.y + 1; assert.ok(shut(d.lever[0], F, d.lever[1]), 'levier accessible'); assert.ok(!shut(v.x - 4, F, v.z), 'trésor fermé'); assert.ok(open(v.x - 4, F, v.z), 'trésor accessible une fois la grille ouverte');
+    const avoid = new Set(); for (let a = -40; a <= 40; a++) for (let b = -40; b <= 40; b++) avoid.add(chunkKey((s0.x >> 4) + a, (s0.z >> 4) + b)); const old = planSites(new Generator(seed), avoid); for (const s of old) assert.ok(Math.max(Math.abs(s.x - s0.x), Math.abs(s.z - s0.z)) > 640, 'chunks touchés évités'); assert.equal(new Generator(seed, { sites: old, dungeons: true, avoid: [...avoid] }).dungeonsNear(s0.x, s0.z, 300).length, 0, 'aucun donjon sous ce qui est bâti');
+  }
+}
+{ // économie : les coffres du début ne paient pas une amélioration à eux seuls
+  const { LOOT, roll } = await import('../src/systems/Loot.js'), { COSTS, ARMOR, DIG_COSTS } = await import('../src/combat/weapons.js'), ess = (l) => l.find(([k]) => k === 'essence')?.[1] ?? 0, top = (k) => LOOT[k].adv.find(([q]) => q === 'essence')[2];
+  assert.ok(top('cottage') + top('tower') + top('camp') < ess(COSTS[1]), 'trois coffres du début'); for (const T of [COSTS, ARMOR.costs, DIG_COSTS]) for (const t of [2, 3]) assert.ok(ess(T[t]) >= ess(T[t - 1]) * 2, 'chaque palier coûte au moins le double');
+  for (const k in LOOT) for (let i = 0; i < 40; i++) { const r = roll(k, i & 1); assert.ok(r.length <= 27 && r.every(([id, n]) => id > 0 && n > 0), k); if (!(i & 1)) assert.ok(!r.some(([id]) => id === B.essence), 'pas d’essence hors Aventure'); }
+}
 assert.ok(TILE_NAMES.length < 256); console.log(`ok — ${BLOCKS.filter(Boolean).length} blocs, ${TILE_NAMES.length} textures`);

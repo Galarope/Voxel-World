@@ -37,7 +37,7 @@ export class BuildTools {
   get gear() { return this.g.mode === 'adventure' ? ['sword', 'hammer', 'bow', 'pick'] : ['pick']; }
   get tool() { return this.hand !== 'pick' ? this.forms.block : this.g.mode === 'creative' ? this.forms.pick : TOOLS[0]; }
   set tool(t) { this.forms[this.hand === 'pick' ? 'pick' : 'block'] = t; }
-  get pickId() { return 'w:pick:' + (this.g.mode === 'adventure' ? this.g.combat.lv.pick : 1); }
+  get pickId() { return 'w:pick:' + (this.g.mode === 'creative' ? 1 : this.g.combat.lv.pick); }
   get handId() { return this.hand === 'block' ? this.g.inv.heldId : this.hand === 'pick' ? this.pickId : this.g.combat.handId; }
   setHand(hand) {
     const { g } = this; if (hand === 'weapon' && g.mode !== 'adventure') hand = 'pick'; if (hand === this.hand) return; this.hand = hand; if (hand !== 'block') this.gearHand = hand;
@@ -142,7 +142,7 @@ export class BuildTools {
     if (GRAVITY[v & 255] === 0) g.fx.dust(x + 0.5, y, z + 0.5, v, 3); return true;
   }
   breakAt(x, y, z, quiet) {
-    const { g } = this, w = g.world, v = w.get(x, y, z), id = v & 255; if (!id || matOf(v).hard === Infinity) return false; if (id === B.chest && g.mode !== 'creative' && !((v >> 8) & 8)) { g.ui.toast('Ouvrez d’abord ce coffre : clic droit'); return false; }
+    const { g } = this, w = g.world, v = w.get(x, y, z), id = v & 255; if (!id || matOf(v).hard === Infinity) return false; if (id === B.chest && g.mode !== 'creative' && !((v >> 8) & 8)) { g.ui.toast('Ouvrez d’abord ce coffre : clic droit'); return false; } if (id === B.phantom && g.mode !== 'creative' && w.gen.gateAt(x, y, z)) { g.ui.toast('Cette grille ne cède qu’à son levier : suivez le câble'); return false; }
     g.history.record('Destruction', () => this.remove(x, y, z, v));
     if (!quiet) { g.audio.break(matOf(v).snd, x + 0.5, y + 0.5, z + 0.5); g.fx.burst(x, y, z, v); g.fx.vanish(x, y, z, v); }
     g.stats.broken++; return true;
@@ -252,13 +252,13 @@ export class BuildTools {
     const { g } = this, k = g.input, active = g.state === 'play';
     this.hit = active ? g.player.target(this.reach) : null; this.farHit = active && this.tool.key !== 'single' ? g.player.target(g.mode === 'creative' ? 48 : 16) : this.hit;
     this.fineHit = active && this.hand !== 'weapon' ? g.player.target(this.tool.key === 'single' ? this.reach : g.mode === 'creative' ? 48 : 16, true) : null; // les herbes ne gênent pas la pose fine
-    const beast = active ? g.animals.target(this.hit ? this.hit.t : 4.5) : null; this.beast = beast;
+    const max = this.hit ? this.hit.t : 4.5, who = (this.who = active ? g.village.target(max) : null), ride = (this.ride = active && !who ? g.rides.target(max) : null), beast = active && !who && !ride ? g.animals.target(max) : null; this.beast = beast;
     this.cool -= dt; const l1 = k.mousePressed(0), r1 = k.mousePressed(2), L = k.mouse(0) || l1, R = k.mouse(2) || r1; // un clic plus court qu'une image compte aussi
     if (active) {
       if (this.hand !== 'weapon' && l1 && g.combat.on && g.combat.front(3.2, 0.3)) this.setHand('weapon'); // un ennemi en face : on dégaine
       if (this.build && r1 && BLOCKS[g.inv.heldId]?.key === 'potion') g.combat.drink();
       if (k.mousePressed(1) && this.hit) { const s = unitsAt(this.hit, 1).inside, id = isMicro(this.hit.v) ? g.world.getSub(s.x, s.y, s.z) : this.hit.v & 255; g.inv.pick(id); g.audio.ui('tick'); if (g.inv.heldId === id) this.setHand('block'); else g.ui.toast(`Pas de « ${BLOCKS[id].name} » dans votre sac`); }
-      if (beast && (r1 || (l1 && !(g.combat.armed && g.combat.sel === 2))) && !g.combat.draw) { if (r1) { if (!this.build || !g.animals.offer(beast, g.inv.heldId)) g.animals.pet(beast); } else g.animals.poke(beast); g.hand.hit(); this.cool = 0.25; } else if (R && this.build && !this.points.length && BLOCKS[g.inv.heldId]?.item && !(this.hit && this.usable(this.hit)) && g.farm.hold(g.inv.heldId, r1, dt)) { this.cool = 0.2; } else if (g.combat.armed) g.combat.control(dt, L, l1, r1, this.hit); else if (this.hand === 'pick') this.pickaxe(dt, L, l1, r1); else this.place(dt, L, R, l1, r1);
+      if (who && r1) { g.village.talk(who); g.hand.hit(); } else if (ride && (r1 || (l1 && !g.combat.armed))) { if (r1) g.rides.mount(ride); else g.rides.pick(ride); g.hand.hit(); this.cool = 0.25; } else if (beast && (r1 || (l1 && !(g.combat.armed && g.combat.sel === 2))) && !g.combat.draw) { if (r1) { if (!this.build || !g.animals.offer(beast, g.inv.heldId)) { if (!g.rides.mount(beast)) g.animals.pet(beast); } } else g.animals.poke(beast); g.hand.hit(); this.cool = 0.25; } else if (R && this.build && !this.points.length && BLOCKS[g.inv.heldId]?.item && !(this.hit && this.usable(this.hit)) && g.farm.hold(g.inv.heldId, r1, dt)) { this.cool = 0.2; } else if (g.combat.armed) g.combat.control(dt, L, l1, r1, this.hit); else if (this.hand === 'pick') this.pickaxe(dt, L, l1, r1); else this.place(dt, L, R, l1, r1);
     } else this.mine = 0;
     this.preview(active);
   }

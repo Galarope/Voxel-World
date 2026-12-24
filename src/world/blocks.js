@@ -153,11 +153,26 @@ def(130, 'trough', 'Mangeoire', 'planks_oak', { shape: 'model', orient: 'h4', sn
 def(131, 'scarecrow', 'Épouvantail', 'planks_oak', { shape: 'model', orient: 'h4', snd: 'wood', hard: 0.3, cat: 'farm', tip: 'Les cultures poussent plus vite sous sa garde' });
 def(132, 'gate', 'Portillon', 'planks_oak', { shape: 'model', orient: 'h4', snd: 'wood', hard: 0.4, cat: 'farm', use: true, tip: 'Clic droit pour ouvrir — se raccorde aux barrières' });
 const farmItem = (id, key, name, tiles, tip, o = {}) => def(id, key, name, tiles, { shape: 'model', solid: false, item: true, cat: 'farm', snd: 'leaves', tip, ...o });
-farmItem(125, 'hoe', 'Houe', 'metal', 'Clic droit sur l’herbe ou la terre : labourer'); farmItem(122, 'bucket', 'Seau', 'metal', 'Clic droit sur l’eau : la puiser — sur une vache : la traire'); farmItem(123, 'bucket_water', 'Seau d’eau', 'metal', 'Clic droit : verser — sur la terre labourée, arrose 5 × 5 cases'); farmItem(124, 'bucket_milk', 'Seau de lait', 'metal', 'Se boit : rend 5 points de vie', { eat: 5, back: 'bucket' }); farmItem(126, 'shears', 'Cisailles', 'metal', 'Clic droit sur un mouton : prendre sa laine');
+farmItem(125, 'hoe', 'Houe', 'metal', 'Clic droit sur l’herbe ou la terre : labourer'); farmItem(122, 'bucket', 'Seau', 'metal', 'Clic droit sur l’eau : la puiser — sur une vache : la traire'); farmItem(123, 'bucket_water', 'Seau d’eau', 'metal', 'Clic droit : verser — sur la terre labourée, arrose 5 × 5 cases'); farmItem(124, 'bucket_milk', 'Seau de lait', 'metal', 'Se boit : rend 5 points de vie, puis un peu encore', { eat: 5, back: 'bucket', buff: ['regen', 45] }); farmItem(126, 'shears', 'Cisailles', 'metal', 'Clic droit sur un mouton : prendre sa laine');
 farmItem(115, 'wheat_seeds', 'Graines de blé', 'wheat_green', 'Se plantent dans la terre labourée — les poules en raffolent', { sows: 'wheat_crop' }); farmItem(118, 'pumpkin_seeds', 'Graines de citrouille', 'bread', 'Se plantent dans la terre labourée', { sows: 'pumpkin_crop' });
 farmItem(116, 'carrot', 'Carotte', 'carrot', 'Se plante, se croque, et attire cochons, lapins et capybaras', { sows: 'carrot_crop', eat: 2 }); farmItem(117, 'tomato', 'Tomate', 'tomato', 'Se plante ou se croque', { sows: 'tomato_crop', eat: 2 });
-farmItem(119, 'wheat', 'Blé', 'wheat_gold', 'Pour le pain et la paille — attire moutons et vaches'); farmItem(120, 'bread', 'Pain', 'bread', 'Rend 6 points de vie et met en forme', { eat: 6 }); farmItem(121, 'pie', 'Tarte à la citrouille', 'pumpkin_top', 'Rend 12 points de vie et met en pleine forme', { eat: 12 });
+farmItem(119, 'wheat', 'Blé', 'wheat_gold', 'Pour le pain et la paille — attire moutons et vaches'); farmItem(120, 'bread', 'Pain', 'bread', 'Rend 6 points de vie, et la pioche va plus vite un moment', { eat: 6, buff: ['dig', 180] }); farmItem(121, 'pie', 'Tarte à la citrouille', 'pumpkin_top', 'Rend 12 points de vie et donne de la force', { eat: 12, buff: ['force', 240] });
 farmItem(127, 'egg', 'Œuf', 'egg', 'Pour les tartes — lancé au sol, il peut en sortir un poussin'); farmItem(128, 'compost', 'Compost', 'compost', 'Fait gagner un stade à une culture, et fleurir l’herbe');
+
+// — Voyage, cuisine, donjons et village
+def(133, 'bed', 'Lit', 'c_red', { shape: 'model', orient: 'h4', snd: 'wool', hard: 0.4, cat: 'build', use: true, tip: 'Dans une pièce fermée, avec une porte et une lumière : quelqu’un viendra y habiter' });
+def(134, 'dungeon_brick', 'Brique ancienne', 'dungeon_brick', { hard: 8, cat: 'build' });
+def(135, 'altar', 'Autel', 'dungeon_brick', { on: 'rune', shape: 'model', hard: Infinity, light: 10, cat: null, use: true });
+def(136, 'dart', 'Lance-fléchettes', 'mech', { front: 'dart', orient: 'dir6', snd: 'metal', cat: 'mech', sink: true, tip: 'Tire une fléchette droit devant à chaque signal' });
+def(137, 'rune', 'Pierre runique', 'rune', { hard: 1, light: 9, cat: 'build' });
+def(138, 'obsidian', 'Obsidienne', 'obsidian', { snd: 'glass', hard: 3.4, cat: 'build' });
+item(139, 'coin', 'Écu', 'gold', 'La monnaie des villageois');
+const trip = (id, key, name, tiles, tip, o = {}) => def(id, key, name, tiles, { shape: 'model', solid: false, item: true, cat: 'travel', snd: 'wood', tip, ...o });
+trip(140, 'boat', 'Barque', 'planks_oak', 'Clic droit sur l’eau pour la mettre à flot, puis dessus pour embarquer'); trip(141, 'rod', 'Canne à pêche', 'planks_oak', 'Clic droit sur l’eau : lancer — quand le bouchon plonge, clic droit pour ferrer');
+trip(142, 'fish', 'Poisson', 'fish', 'Se mange cru, mais bien meilleur grillé', { eat: 2 }); trip(143, 'fish_gold', 'Carpe dorée', 'fish_gold', 'Rare : les villageois en raffolent', { eat: 4 });
+trip(144, 'fish_grilled', 'Poisson grillé', 'fish', 'Rend 7 points de vie et fait nager plus vite', { eat: 7, buff: ['swim', 300] }); trip(145, 'soup', 'Soupe de champignons', 'planks_dark', 'Rend 6 points de vie et fait voir dans le noir', { eat: 6, buff: ['night', 300] });
+trip(146, 'salad', 'Salade du jardin', 'planks_birch', 'Rend 5 points de vie et fait courir plus vite', { eat: 5, buff: ['speed', 240] }); trip(147, 'omelette', 'Omelette', 'egg', 'Rend 7 points de vie et fait sauter plus haut', { eat: 7, buff: ['jump', 240] });
+trip(148, 'stew', 'Ragoût du voyageur', 'cobble', 'Rend 14 points de vie ; course, force et pioche, longtemps', { eat: 14, buff: ['speed', 420, 'force', 420, 'dig', 420] }); trip(149, 'scroll', 'Carte au trésor', 'c_white', 'Clic droit : révèle un lieu encore inconnu sur la carte');
 
 // — Bloc subdivisé en mini-voxels (voir micro.js)
 def(110, 'micro', 'Mini-voxels', 'stone', { shape: 'micro', cat: null });
@@ -166,7 +181,7 @@ export const attOf = (v) => (v > 65535 && (v & 255) !== 110 ? 0 : ATT[v & 255]);
 export const matId = (v) => ((v & 255) === 110 ? microMain[v >>> 8] || 3 : v & 255);
 export const matOf = (v) => BLOCKS[matId(v)]; // bloc représentatif : sons, particules, dureté
 
-export const CATEGORIES = [['nature', 'Nature'], ['build', 'Construction'], ['color', 'Couleurs'], ['farm', 'Ferme'], ['mech', 'Mécanismes']];
+export const CATEGORIES = [['nature', 'Nature'], ['build', 'Construction'], ['color', 'Couleurs'], ['farm', 'Ferme'], ['mech', 'Mécanismes'], ['travel', 'Voyage']];
 
 // — Tables plates pour les boucles chaudes (indexées par id)
 const u8 = (f) => Uint8Array.from({ length: 256 }, (_, i) => (BLOCKS[i] ? f(BLOCKS[i]) : 0));
@@ -202,7 +217,7 @@ export function faceTile(v, face) {
 }
 
 // Textures émissives (0-255) et ondulantes
-const EM = { torch_fire: 255, lamp: 235, crystal: 120, slamp_on: 245, cable_on: 190, glow_cap: 190, clock_on: 150, stop_on: 200, inv_front_on: 200, fan_on: 90, mech_led: 255, sensor_on: 160, essence: 220, foe_core: 255 };
+const EM = { torch_fire: 255, lamp: 235, crystal: 120, slamp_on: 245, cable_on: 190, glow_cap: 190, clock_on: 150, stop_on: 200, inv_front_on: 200, fan_on: 90, mech_led: 255, sensor_on: 160, essence: 220, foe_core: 255, rune: 170 };
 export const TILE_EMISSIVE = new Uint8Array(256);
 export const TILE_SWAY = new Uint8Array(256);
 export function finalizeTiles() { // appelé après que models.js a déclaré ses textures

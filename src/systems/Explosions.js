@@ -25,7 +25,7 @@ export class Explosions {
   explode({ x, y, z, r, act }) {
     const { g } = this, w = g.world, cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z), R = Math.ceil(r), hit = [], wet = w.id(cx, cy, cz) === B.water; if (wet) r *= 0.55;
     for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
-      const Y = cy + dy; if (Y < 1 || Y >= CH) continue; const v = w.get(cx + dx, Y, cz + dz), id = v & 255; if (!id || id === B.water || id === B.bedrock) continue;
+      const Y = cy + dy; if (Y < 1 || Y >= CH) continue; const v = w.get(cx + dx, Y, cz + dz), id = v & 255; if (!id || id === B.water || BLOCKS[id].hard === Infinity) continue;
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) * (TOUGH[matOf(v).snd] || 1) + Math.random() * 1.1; if (d < r) hit.push([cx + dx, Y, cz + dz, v]);
     }
     const every = Math.max(1, Math.ceil(hit.length / (90 * g.fx.quality)));

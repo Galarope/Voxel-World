@@ -1,7 +1,7 @@
 // Planche des poses : armes et outils en main, image par image.  node tests/poses.mjs <dossier> [arme…]
 import { launch, wait, newWorld } from './lib.mjs';
-const [, , out, ...only] = process.argv; const { b, p, errors } = await launch(process.env.URL, { w: 960, h: 600 }); const ev = (f, a) => p.evaluate(f, a);
-const SHEET = { sword: [['sword', 0.08], ['sword', 0.22], ['sword', 0.42], ['swordB', 0.2], ['swordB', 0.42], ['spin', 0.4]], hammer: [['hammer', 0.14], ['hammer', 0.25], ['hammer', 0.6]], bow: [['draw', 0.3], ['draw', 1]], pick: [['pick', 0.25], ['pick', 0.55]] };
+const [, , out = (await import('node:os')).tmpdir(), ...only] = process.argv; const { b, p, errors } = await launch(process.env.URL, { w: 960, h: 600 }); const ev = (f, a) => p.evaluate(f, a);
+const SHEET = { sword: [['sword', 0.08], ['sword', 0.22], ['sword', 0.42], ['swordB', 0.2], ['swordB', 0.42], ['stab0', 0.2], ['stab0', 0.4], ['stab1', 0.4], ['stab2', 0.36]], hammer: [['hammer', 0.14], ['hammer', 0.25], ['hammer', 0.6]], bow: [['draw', 0.3], ['draw', 1]], pick: [['pick', 0.25], ['pick', 0.55]] };
 try {
   await wait(700); await newWorld(p, { seed: '4242', mode: 'adventure' }); await wait(900);
   await ev(async () => { const g = game; g.foes.auto = false; g.hour = 10; g.settings.freeze = true; g.weather.auto = false; g.weather.cloud = g.weather.wet = 0; g.weather.kind = 'clear'; g.player.pitch = -0.1; g.ui.guide = null; g.ui.guideEl.hidden = true; g.ui.root && (g.ui.root.style.opacity = 0); });

@@ -35,7 +35,7 @@ export function balance(f, dt, g, room) {
   if (f.phase === 'fall') { // pendule inversé
     f.fv += (9.8 / Math.max(0.35, K.h * 0.42) * Math.sin(f.fall) + 0.8) * dt; f.fall += f.fv * dt; if (f.fall >= HALF) { f.fall = HALF; if (f.fv > 2.4) { land(f, g, f.fv); f.fv *= -0.2; } else { f.phase = 'lie'; f.fv = 0; } } q.setFromAxisAngle(f.axis, f.fall);
   } else if (f.phase === 'lie') {
-    f.downT -= dt; if (f.crawl) { if (f.downT < 0.25) { if (!f.rolled) { f.rolled = true; C.set(0, 1, 0).applyQuaternion(q); const a = Math.atan2(-C.x, -C.z); f.yaw += a; q.premultiply(YAW.setFromAxisAngle(Y, -a)); } q.slerp(PRONE, 1 - Math.exp(-dt * 5)); } } // il roule sur le ventre, tête du côté où il est tombé else if (f.downT <= 0 && !f.stun) { if (room(K.h)) f.phase = 'up'; else f.downT = 0.5; }
+    f.downT -= dt; if (f.crawl) { if (f.downT < 0.25) { if (!f.rolled) { f.rolled = true; C.set(0, 1, 0).applyQuaternion(q); const a = Math.atan2(-C.x, -C.z); f.yaw += a; q.premultiply(YAW.setFromAxisAngle(Y, -a)); } q.slerp(PRONE, 1 - Math.exp(-dt * 5)); } } /* il roule sur le ventre, tête du côté où il est tombé */ else if (f.downT <= 0 && !f.stun) { if (room(K.h)) f.phase = 'up'; else f.downT = 0.5; }
   } else if (f.ball) { f.turn3 += Math.hypot(f.vel.x, f.vel.z) * dt / 0.45; q.setFromAxisAngle(X, -f.turn3); } else q.slerp(UP, 1 - Math.exp(-dt * 4.5));
   if (f.crawl && f.phase === 'up') { f.phase = 'fall'; f.fall = 0.1; f.fv = 0.5; f.axis.set(-1, 0, 0); }
   for (let i = 0; i < 2; i++) { f.lv[i] += (-f.lean[i] * 90 - f.lv[i] * 9) * dt; f.lean[i] = clamp(f.lean[i] + f.lv[i] * dt, -0.7, 0.7); }
@@ -62,9 +62,9 @@ export function gestures(f, dt, g, hunt, water) {
     set('head', 0.95 + tip * 0.6 + Math.sin(t * 6 + f.max) * 0.04, look * 0.5, 0, 8); bowGrip(f, set, 0.4, 0); return;
   }
   if (f.phase !== 'up') { // à terre : il se débat
-    const a = Math.sin(t * 7 + f.max), d = Math.cos(t * 6 + f.max), face = Math.max(0, -f.axis.x), arm = 1.2 + 1.55 * face, leg = 0.35 - 0.55 * face, m = 1 - face * 0.55; set('torso', 0, a * 0.08, 0); set('armR', arm + a * 0.6 * m, 0, 0.7, 10); set('armL', arm - d * 0.6 * m, 0, -0.7, 10); set('legR', leg + d * 0.3 * m, 0, 0, 10); set('legL', leg - a * 0.3 * m, 0, 0, 10); // face contre terre, les bras passent devant set('head', 0.35 + d * 0.1, a * 0.2, 0); bowGrip(f, set, 0, 0); return;
+    const a = Math.sin(t * 7 + f.max), d = Math.cos(t * 6 + f.max), face = Math.max(0, -f.axis.x), arm = 1.2 + 1.55 * face, leg = 0.35 - 0.55 * face, m = 1 - face * 0.55; set('torso', 0, a * 0.08, 0); set('armR', arm + a * 0.6 * m, 0, 0.7, 10); set('armL', arm - d * 0.6 * m, 0, -0.7, 10); set('legR', leg + d * 0.3 * m, 0, 0, 10); set('legL', leg - a * 0.3 * m, 0, 0, 10); /* face contre terre, les bras passent devant */ set('head', 0.35 + d * 0.1, a * 0.2, 0); bowGrip(f, set, 0, 0); return;
   }
-  const amp = (heavy ? 0.52 : 0.72) * S, one = f.legs === 1; if (one) { set('legR', air ? 0.35 : -0.05); set('legL', air ? 0.35 : -0.05); } else if (air) { set('legR', 0.45 + Math.sin(t * 13) * 0.25); set('legL', -0.3 - Math.sin(t * 13) * 0.25); } else { set('legR', s * amp, 0, 0, 24); set('legL', -s * amp, 0, 0, 24); }
+  const amp = (heavy ? 0.52 : 0.72) * S, one = f.legs === 1; if (one) { set('legR', air ? 0.35 : -0.05); set('legL', air ? 0.35 : -0.05); } else if (air) { set('legR', 0.45 + Math.sin(t * 13) * 0.25); set('legL', -0.3 - Math.sin(t * 13) * 0.25); } else { set('legR', s * amp, 0, 0, 24); set('legL', -s * amp, 0, 0, 24); set('legR2', -s * amp, 0, 0, 24); set('legL2', s * amp, 0, 0, 24); }
   if (one) { const lift = b.legR.alive && f.legs ? 1 : -1; f.sway += (b.legR.alive && b.legR.n > b.legL.n ? -0.13 : 0.13) * Math.abs(lift) + Math.sin(t * 4 + f.max) * 0.07; f.nod += Math.sin(t * 3.1 + f.max) * 0.05; }
   const flail = one || air ? 1 : 0, sw = s * 0.55 * S;
   if (K.act === 'bow') {

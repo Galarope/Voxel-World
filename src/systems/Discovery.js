@@ -3,10 +3,12 @@ import { BIOMES } from '../world/generator.js';
 import { STRUCTURES } from '../world/structures.js';
 import { KINDS } from './Animals.js';
 import { FOES } from '../combat/foes.js';
+import { SHRINES } from '../world/sites.js';
 
 export const ENTRIES = [
   ...Object.values(BIOMES).map((b) => ['biome_' + b.key, b.name, 'Biomes']),
-  ...STRUCTURES.map((s) => ['place_' + s.key, s.name, 'Lieux']), ['cave', 'Grottes profondes', 'Lieux'], ['summit', 'Toit du monde', 'Lieux'], ['chest', 'Premier trésor', 'Lieux'],
+  ...STRUCTURES.map((s) => ['place_' + s.key, s.name, 'Lieux']), ['cave', 'Grottes profondes', 'Lieux'], ['summit', 'Toit du monde', 'Lieux'], ['chest', 'Premier trésor', 'Lieux'], ['den', 'Donjon', 'Lieux'], ['vault', 'Chambre forte', 'Lieux'],
+  ...Object.entries(SHRINES).map(([k, v]) => ['shrine_' + k, v.name, 'Voyage']), ...Object.entries(SHRINES).map(([k, v]) => ['seal_' + k, 'Sceau : ' + v.short, 'Voyage']), ['ride_horse', 'En selle', 'Voyage'], ['ride_boat', 'À flot', 'Voyage'], ['fish', 'Première prise', 'Voyage'], ['fish_gold', 'Carpe dorée', 'Voyage'], ['neighbor', 'Premier voisin', 'Voyage'], ['village', 'Un village est né', 'Voyage'], ['quest', 'Première mission', 'Voyage'], ['ending', 'La fin du voyage', 'Voyage'],
   ...Object.entries(KINDS).map(([k, v]) => ['pet_' + k, v.name, 'Amis']),
   ['crop_wheat', 'Premier blé', 'Ferme'], ['crop_carrot', 'Premières carottes', 'Ferme'], ['crop_tomato', 'Premières tomates', 'Ferme'], ['crop_pumpkin', 'Première citrouille', 'Ferme'], ['birth', 'Première naissance', 'Ferme'], ['milk', 'Lait frais', 'Ferme'], ['wool', 'Première tonte', 'Ferme'], ['bread', 'Pain maison', 'Ferme'],
   ...Object.entries(FOES).map(([k, v]) => ['foe_' + k, v.name, 'Ennemis']),

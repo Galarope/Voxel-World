@@ -25,7 +25,7 @@ export class Animals {
 
   populate(dt) {
     this.t -= dt; if (this.t > 0) return; this.t = 0.8; const { g } = this, p = g.player.pos, w = g.world, max = Math.min(92, w.radius * 16 - 8); let wild = 0;
-    this.list = this.list.filter((a) => { const far = Math.hypot(a.pos.x - p.x, a.pos.z - p.z) > max; if (a.tame) return true; if (far) this.free(a); else wild++; return !far; });
+    this.list = this.list.filter((a) => { if (a === g.rides.seat) return true; const far = Math.hypot(a.pos.x - p.x, a.pos.z - p.z) > max; if (a.tame) return true; if (far) this.free(a); else wild++; return !far; });
     if (wild >= g.settings.animals) return; const ang = Math.random() * TAU, d = 20 + Math.random() * 42, x = Math.floor(p.x + Math.cos(ang) * d), z = Math.floor(p.z + Math.sin(ang) * d); if (!w.isLoaded(x, z)) return;
     const y = w.topY(x, z), top = w.id(x, y, z), wet = top === B.water || w.id(x, y + 1, z) === B.water; if (!wet && !GROUND.includes(top)) return; const bio = w.gen.biomeAt(x, z);
     if (wet) { if (bio === 'snow' || bio === 'desert' || Math.random() < 0.6 || this.list.filter((a) => a.kind === 'duck').length > 5) return; const n = 2 + (Math.random() * 3 | 0), alt = Math.random() * 3 | 0; for (let i = 0; i < n; i++) this.spawn('duck', x + 0.5 + rnd(-1.5, 1.5), SEA + 0.9, z + 0.5 + rnd(-1.5, 1.5), { alt: i ? (alt + 1) % 3 : alt }); return; }
@@ -37,7 +37,7 @@ export class Animals {
     this.populate(dt); const { g } = this, w = g.world, farm = g.farm, held = g.state === 'play' && g.tools.build ? g.inv.heldId : 0; dt = Math.min(dt, 0.05);
     for (const a of this.list) {
       const on = w.isLoaded(Math.floor(a.pos.x), Math.floor(a.pos.z)); a.obj.visible = on; if (!on) continue;
-      if (farm.clock - a.seen > 3) this.late(a, Math.min(3600, farm.clock - a.seen)); a.seen = farm.clock; this.live(a, dt); this.think(a, dt, held); this.walk(a, dt); this.animate(a, dt);
+      if (farm.clock - a.seen > 3) this.late(a, Math.min(3600, farm.clock - a.seen)); a.seen = farm.clock; this.live(a, dt); if (a !== g.rides.seat) { this.think(a, dt, held); this.walk(a, dt); } this.animate(a, dt);
     }
     this.jostle();
   }
@@ -92,7 +92,7 @@ export class Animals {
   }
   /** Elles ne se marchent pas dessus, et s'écartent devant le joueur */
   jostle() {
-    const L = this.list, p = this.g.player; for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.obj.visible) continue; const push = (x, y, z, r, f) => { const dx = a.pos.x - x, dz = a.pos.z - z, d = Math.hypot(dx, dz), m = a.hw + r; if (d < m && d > 1e-3 && Math.abs(a.pos.y - y) < 1.2) { const s = (m - d) * f / d; a.vel.x += dx * s; a.vel.z += dz * s; } }; push(p.pos.x, p.pos.y, p.pos.z, 0.36, 3); for (let j = 0; j < L.length; j++) if (j !== i && L[j].obj.visible) push(L[j].pos.x, L[j].pos.y, L[j].pos.z, L[j].hw, 1.4); }
+    const L = this.list, p = this.g.player; for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.obj.visible || a === this.g.rides.seat) continue; const push = (x, y, z, r, f) => { const dx = a.pos.x - x, dz = a.pos.z - z, d = Math.hypot(dx, dz), m = a.hw + r; if (d < m && d > 1e-3 && Math.abs(a.pos.y - y) < 1.2) { const s = (m - d) * f / d; a.vel.x += dx * s; a.vel.z += dz * s; } }; push(p.pos.x, p.pos.y, p.pos.z, 0.36, 3); for (let j = 0; j < L.length; j++) if (j !== i && L[j].obj.visible && L[j] !== this.g.rides.seat) push(L[j].pos.x, L[j].pos.y, L[j].pos.z, L[j].hw, 1.4); }
   }
 
   animate(a, dt) {
@@ -124,7 +124,7 @@ export class Animals {
   }
 
   // — Gestes du joueur
-  target(max) { const e = this.g.player.eye, d = this.g.player.forward; let best = null, bt = Math.min(max, 4.5); for (const a of this.list) { const q = a.hw + 0.12, r = rayBox([e.x, e.y, e.z], d, [a.pos.x - q, a.pos.y, a.pos.z - q, a.pos.x + q, a.pos.y + a.h + 0.15, a.pos.z + q]); if (r && r[0] < bt) { bt = r[0]; best = a; } } return best; }
+  target(max) { const e = this.g.player.eye, d = this.g.player.forward; let best = null, bt = Math.min(max, 4.5); for (const a of this.list) { if (a === this.g.rides.seat) continue; const q = a.hw + 0.12, r = rayBox([e.x, e.y, e.z], d, [a.pos.x - q, a.pos.y, a.pos.z - q, a.pos.x + q, a.pos.y + a.h + 0.15, a.pos.z + q]); if (r && r[0] < bt) { bt = r[0]; best = a; } } return best; }
   tamed() { return this.list.reduce((n, a) => n + a.tame, 0); }
   tame(a) { a.home = [a.pos.x, a.pos.z]; if (a.tame || this.tamed() >= KEEP) return; a.tame = true; this.dress(a); this.g.discovery.find('pet_' + a.kind, `${a.K.name} apprivoisé`, 'Une nouvelle amitié'); }
   /** Clic droit sur une bête, objet en main. Retourne true si l'objet a servi */

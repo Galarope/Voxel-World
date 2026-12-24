@@ -36,8 +36,9 @@ export class Farm {
   // — Gestes
   /** Clic droit avec un objet de ferme. Retourne true si l'objet a servi (ou n'a rien d'autre à faire) */
   hold(id, r1, dt) {
-    const { g } = this, b = BLOCKS[id], k = b.key; if (!r1 && (this.cool > 0 || !(k === 'hoe' || b.sows))) return k === 'hoe' || !!b.sows; const h = g.player.target(5, true), at = h && BLOCKS[h.v & 255];
+    const { g } = this, b = BLOCKS[id], k = b.key; if (!r1 && (this.cool > 0 || !(k === 'hoe' || b.sows))) return k === 'hoe' || !!b.sows || (b.cat === 'travel' && !b.eat); const h = g.player.target(5, true), at = h && BLOCKS[h.v & 255];
     if (r1) this.cool = 0.22; else this.cool = 0.1;
+    if (b.cat === 'travel' && !b.eat) { if (r1) g.travel.use(id); return true; }
     if (k === 'hoe') { if (h && at.crop && this.ripe(h.v)) this.harvest(h.x, h.y, h.z); else this.till(h, r1); return true; }
     if (k === 'bucket') { this.draw(); return true; }
     if (k === 'bucket_water') { this.pour(h); return true; }
@@ -83,10 +84,10 @@ export class Farm {
     } else return; g.audio.place('leaves', h.x, h.y, h.z); g.audio.ui('ok'); g.hand.hit();
   }
   hatch(h) { const { g } = this; if (!g.inv.take(B.egg, 1)) return; const p = h.point; for (let i = 0; i < 12; i++) g.fx.spawn({ x: p.x, y: p.y + 0.1, z: p.z, vx: Math.random() * 4 - 2, vy: 1 + Math.random() * 2.5, vz: Math.random() * 4 - 2, tile: T(i % 4 ? 'egg' : 'petal_yellow'), life: 0.6, size: 0.07 }); g.audio.break('glass', p.x, p.y, p.z, 0.4); g.hand.hit(); if (Math.random() < 0.34 && h.n[1] > 0) { const a = g.animals.spawn('chicken', p.x, p.y + 0.02, p.z, { age: 0.05, tame: true }); g.fx.hearts(a.pos.x, a.pos.y + 0.4, a.pos.z, 4); } }
-  hungry() { const c = this.g.combat; return c.on ? c.hp < c.max : this.fed < 20; }
+  hungry(id) { const c = this.g.combat, buff = BLOCKS[id]?.buff; return (c.on ? c.hp < c.max : this.fed < 20) || (!!buff && this.g.buffs.wants(buff)); }
   eat(id) {
-    const { g } = this, b = BLOCKS[id], c = g.combat, p = g.player; if (this.chew > 0) return; if (c.on && c.hp >= c.max && this.fed > 60) return g.tools.hint('Vous n’avez plus faim'); this.chew = 0.75; g.hand.eat(b.key.startsWith('bucket') ? 0.9 : 0.75);
-    const done = () => { if (b.back) g.inv.swap(id, B[b.back]); else if (!g.inv.take(id, 1)) return; if (c.on) c.heal(b.eat); this.fed = Math.min(240, this.fed + b.eat * 15); g.audio.heal(); if (b.key === 'bread') g.discovery.find('bread', 'Pain maison', 'Rien de tel après une nuit dehors'); if (b.key === 'bucket_milk') g.discovery.find('milk', 'Lait frais', 'Il faut remercier la vache'); const f = p.forward; g.fx.hearts(p.pos.x + f[0], p.pos.y + 1.1, p.pos.z + f[2], 3); }; this.meal = { t: 0.7, id, done };
+    const { g } = this, b = BLOCKS[id], c = g.combat, p = g.player; if (this.chew > 0) return; if (b.buff ? !this.hungry(id) : c.on && c.hp >= c.max && this.fed > 60) return g.tools.hint('Vous n’avez plus faim'); this.chew = 0.75; g.hand.eat(b.key.startsWith('bucket') ? 0.9 : 0.75);
+    const done = () => { if (b.back) g.inv.swap(id, B[b.back]); else if (!g.inv.take(id, 1)) return; if (c.on) c.heal(b.eat); if (b.buff) g.buffs.eat(b.buff); this.fed = Math.min(240, this.fed + b.eat * 15); g.audio.heal(); if (b.key === 'bread') g.discovery.find('bread', 'Pain maison', 'Rien de tel après une nuit dehors'); if (b.key === 'bucket_milk') g.discovery.find('milk', 'Lait frais', 'Il faut remercier la vache'); const f = p.forward; g.fx.hearts(p.pos.x + f[0], p.pos.y + 1.1, p.pos.z + f[2], 3); }; this.meal = { t: 0.7, id, done };
   }
   fill(x, y, z, v) {
     const { g } = this, id = g.tools.build ? g.inv.heldId : 0, m = v >> 8, n = m >> 4 & 3; if (!FEED.includes(id)) return g.ui.toast(n ? 'Mangeoire garnie : vos animaux viendront se servir' : 'Mangeoire vide : revenez avec du blé, des graines ou des légumes'); if (n === 3) return g.ui.toast('La mangeoire est pleine'); if (!g.inv.take(id, 1)) return;
@@ -95,8 +96,8 @@ export class Farm {
 
   /** Ce que ferait un clic droit, pour l'aide à l'écran */
   label(id, h, beast) {
-    const b = BLOCKS[id], k = b?.key, at = h && BLOCKS[h.v & 255]; if (beast) { const K = beast.K; return k === 'shears' && beast.kind === 'sheep' && !(beast.shorn > 0) ? 'Tondre' : k === 'bucket' && beast.kind === 'cow' ? 'Traire' : K.eats.includes(id) ? 'Nourrir' : 'Caresser'; }
-    if (h && this.ripe(h.v)) return 'Récolter'; if (at?.key === 'trough' && FEED.includes(id)) return 'Remplir la mangeoire'; if (!b?.item) return ''; if (k === 'hoe') return 'Labourer'; if (k === 'bucket') return this.waterAhead() ? 'Puiser' : 'Visez de l’eau'; if (k === 'bucket_water') return at && (at.key === 'farmland' || at.crop) ? 'Arroser' : 'Verser'; if (k === 'compost') return 'Enrichir'; if (k === 'egg') return 'Lancer'; if (k === 'shears') return ''; if (b.sows && at && (at.key === 'farmland' || at.crop)) return 'Semer'; return k === 'bucket_milk' ? 'Boire' : b.eat ? 'Manger' : b.sows ? 'À semer en terre labourée' : '';
+    const b = BLOCKS[id], k = b?.key, at = h && BLOCKS[h.v & 255]; if (beast) { const K = beast.K; return k === 'shears' && beast.kind === 'sheep' && !(beast.shorn > 0) ? 'Tondre' : k === 'bucket' && beast.kind === 'cow' ? 'Traire' : K.eats.includes(id) ? 'Nourrir' : K.ride && beast.tame && beast.age >= 1 ? 'Monter' : 'Caresser'; }
+    if (h && this.ripe(h.v)) return 'Récolter'; if (at?.key === 'trough' && FEED.includes(id)) return 'Remplir la mangeoire'; if (!b?.item) return ''; if (b.cat === 'travel' && !b.eat) return this.g.travel.label(k); if (k === 'hoe') return 'Labourer'; if (k === 'bucket') return this.waterAhead() ? 'Puiser' : 'Visez de l’eau'; if (k === 'bucket_water') return at && (at.key === 'farmland' || at.crop) ? 'Arroser' : 'Verser'; if (k === 'compost') return 'Enrichir'; if (k === 'egg') return 'Lancer'; if (k === 'shears') return ''; if (b.sows && at && (at.key === 'farmland' || at.crop)) return 'Semer'; return k === 'bucket_milk' ? 'Boire' : b.eat ? 'Manger' : b.sows ? 'À semer en terre labourée' : '';
   }
 
   // — Croissance

@@ -12,12 +12,37 @@ Les mondes sont enregistrés dans le navigateur (IndexedDB). Chaque adresse a se
 ## Modes
 
 - **Créatif** : blocs illimités, vol.
-- **Exploration** : on récolte et on fabrique, sans danger.
+- **Exploration** : on récolte et on fabrique, sans danger. La pioche s'améliore dans l'onglet *Outils* (E).
 - **Aventure** : des ennemis, trois armes, une base à bâtir et à défendre.
 
 Dans tous les modes, le *foyer* se pose où l'on veut et marque la base. Il est dans la barre au départ ; en poser un autre, ou cliquer droit sur un ancien, déplace la base. La minimap, en haut à droite, tourne avec le regard et montre toujours sa direction et sa distance.
 
 On change de mode depuis la pause ; le niveau de danger se règle dans *Réglages › Ennemis*.
+
+## Le voyage
+
+Quatre sanctuaires entourent le point de départ ; la carte (`G`) les signale. Chacun donne un pouvoir, et leurs quatre sceaux ouvrent la citadelle, où attend le combat final. En Aventure, toucher l'autel réveille un gardien ; en Exploration, il demande une offrande ; en Créatif, il s'éveille tout de suite.
+
+| Sanctuaire | Gardien | Pouvoir |
+|---|---|---|
+| Vieux Chêne | Sylvain : racines, renforts | Double saut |
+| Sables | Khepra : charge, éboulis. Un pilier l'assomme | Ruée (`T`) |
+| Spores | Mucia : bonds, essaim | Planeur (Espace maintenu en tombant) |
+| Givre | Isvar : éventail, onde au ras du sol, téléportation | Grappin (`V`) |
+| Citadelle | Le Roi d'obsidienne | Ailes (Espace × 2 ; le souffle se recharge au sol) |
+
+Un cercle de lumière au sol annonce chaque attaque. À mi-vie, le gardien se reforme et accélère.
+
+- **Donjons** : quatre piliers lumineux en surface marquent un escalier. Deux étages de salles gardées, dalles à fléchettes, planchers fantômes ; tout en bas, une grille que seul un levier ouvre, au bout de son câble.
+- **Carte** : relief exploré, lieux connus, repères à poser, nommer et suivre. Le voyage rapide relie foyers et autels éveillés, hors combat et hors nuit rouge. Une *carte au trésor* révèle un lieu inconnu.
+- **Voyager** : la *barque* se met à flot d'un clic droit ; un cheval apprivoisé (blé, carottes) se monte d'un clic droit. `C` pour descendre.
+- **Pêche** : clic droit pour lancer la *canne*, puis pour ferrer quand le bouchon plonge. Mieux sous la pluie et en eau profonde.
+
+Ces lieux sont placés à la création du monde. Dans un monde plus ancien, ils évitent tous les chunks déjà modifiés.
+
+## Village
+
+Un *lit* dans une pièce fermée, avec une porte et de la lumière : quelqu'un vient y vivre (dix habitants au plus). Un clic droit sur le lit dit ce qui manque. Chaque habitant a un métier, vend et achète contre des *écus*, et confie des missions ; les rendre augmente l'amitié, qui ouvre d'autres marchandises. L'étal se regarnit chaque jour. La nuit, chacun rentre dormir.
 
 ## Ferme et élevage
 
@@ -28,7 +53,7 @@ Dans tous les modes. Les graines viennent des hautes herbes ; quelques légumes 
 - **Seau** : clic droit sur l'eau pour la puiser à la source, clic droit pour la verser n'importe où. Sur la terre labourée, il arrose 5 × 5 cases. Sur une vache, il se remplit de lait.
 - **Élever** : chaque espèce suit celui qui tient sa nourriture (moutons et vaches : blé ; cochons et capybaras : carottes, tomates ; lapins : carottes ; poules et canards : graines). Deux adultes nourris font un petit, qui grandit en 8 minutes. Une *mangeoire* garnie s'en charge toute seule. Barrières et *portillon* retiennent les bêtes.
 - **Produits** : laine (cisailles), lait (seau), œufs. Aucun animal ne meurt. Nourrie ou caressée, une bête est apprivoisée : elle porte un collier, ne disparaît plus et est sauvegardée.
-- **Manger** : pain, tarte, légumes et lait rendent de la vie en Aventure.
+- **Manger** : les plats rendent de la vie en Aventure, et les meilleurs donnent un effet passager dans tous les modes : vitesse, force, saut, minage, nage, vision nocturne, vigueur.
 
 Le plan « Ferme » (E › Plans) montre l'ensemble.
 
@@ -42,16 +67,18 @@ Même barre que dans les autres modes, avec trois armes devant la pioche.
 | 4 | Pioche |
 | 5 et suivantes, molette | Blocs |
 | Clic gauche | Frapper ; à l'arc, maintenir pour bander et relâcher pour tirer |
-| Clic droit | Utiliser l'objet visé, sinon attaque spéciale : tourbillon, onde de choc, flèche explosive |
+| Clic droit | Utiliser l'objet visé, sinon attaque spéciale : triple estoc, colonnes d'éclair, flèche explosive |
 | F | Boire une potion |
 
 Un clic sur un ennemi proche ressort l'arme, quoi qu'on tienne. Les armes ne cassent pas les blocs.
 
 - **Ennemis en voxels** : chaque coup arrache les voxels touchés, en proportion des dégâts. L'épée entaille et sectionne, le marteau broie une zone, l'arc perce un tunnel. Un bras perdu affaiblit ; une jambe perdue fait tomber : l'ennemi rampe ou sautille, et les morceaux arrachés roulent, flottent et s'entassent. Le cœur lumineux mis à nu prend des dégâts critiques.
-- **Où les trouver** : la nuit dehors, à toute heure dans les grottes sombres, et autour des lieux à trésor, dont le coffre reste verrouillé tant que les gardiens sont debout. La lumière et le foyer les tiennent à distance ; le soleil désagrège les créatures de la nuit.
-- **Base** : le *foyer*, en Aventure, sert de point de retour, soigne plus vite, permet de dormir et protège 24 blocs alentour. Les *coffres de rangement* ont 27 cases. *Piques* et *tourelles* défendent. Les ennemis ne cassent pas les blocs.
-- **Nuit rouge** : tous les trois jours, trois assauts, avec un titan au dernier. Tenir jusqu'à l'aube rapporte une récompense.
-- **Forge** (E) : quatre niveaux par arme et pour la pioche, trois armures, contre du métal et l'essence des ennemis.
+- **Attaques spéciales** : le *triple estoc* porte un peu plus loin qu'un coup normal, traverse les rangs et finit par une fente ; les *colonnes d'éclair* tombent en arc devant soi, assomment, et ne cassent aucun bloc ; la *flèche explosive* disperse un groupe.
+- **Où les trouver** : la nuit dehors, à toute heure dans les grottes sombres, et autour des lieux à trésor, dont le coffre reste verrouillé tant que les gardiens sont debout. La nuit, ils flairent qui reste dehors et viennent en bande, plus nombreux chaque jour ; dans la zone du foyer, ils perdent la piste. Le soleil désagrège les créatures de la nuit.
+- **Coffres au trésor** : une fois les gardiens vaincus, ils s'ouvrent comme un coffre de rangement. On prend ce qu'on veut, le reste y demeure.
+- **Base** : le *foyer*, en Aventure, sert de point de retour, soigne plus vite, permet de dormir et protège 24 blocs alentour. Les *coffres de rangement* ont 27 cases. *Piques* et *tourelles* défendent.
+- **Nuit rouge** : tous les trois jours, trois assauts, avec un titan au dernier. Les assaillants visent le foyer : ils contournent les murs s'il existe un passage, abattent ce qui a été bâti sinon, et le lapident s'il est hors d'atteinte. Le terrain naturel et les coffres ne risquent rien. Si le foyer tient jusqu'à l'aube, les murs se relèvent et une récompense tombe ; il se renforce en trois paliers.
+- **Forge** (E) : quatre niveaux par arme et pour la pioche, trois armures, contre du métal et l'essence des ennemis. Le premier palier demande une bonne partie de la première nuit, le dernier plusieurs jours.
 - **Mort** : ce qu'on porte tombe sur place et se récupère ; armes, armure et coffres sont conservés.
 
 ## Commandes
@@ -65,7 +92,10 @@ Un clic sur un ennemi proche ressort l'arme, quoi qu'on tienne. Les armes ne cas
 | Touche | Action |
 |---|---|
 | ZQSD / WASD, Espace, Maj, C | Marcher, sauter, sprinter, s'accroupir ou descendre |
-| Espace × 2 | Voler (créatif) |
+| Espace × 2 | Voler (créatif, ou avec les ailes) |
+| T, V | Ruée, grappin (une fois obtenus) |
+| G | Carte |
+| P | Mode photo : caméra libre, heure, zoom, ambiance |
 | Molette, rangée des chiffres | Choisir une case de la barre |
 | B | Passer des blocs à l'outil, et retour |
 | Clic molette | Prendre en main le bloc visé |
@@ -75,6 +105,8 @@ Un clic sur un ennemi proche ressort l'arme, quoi qu'on tienne. Les armes ne cas
 | Ctrl+Z / Ctrl+Y | Annuler / refaire |
 | E | Inventaire, plans, carnet, ambiance |
 | H, M, F3, Échap | Interface, son, infos techniques, pause |
+
+Chaque touche se change dans *Commandes › Changer les touches*. Une manette branchée prend la main dès qu'on appuie sur un bouton ; *Commandes › Manette* en donne le détail.
 
 Une ligne au-dessus de la barre rappelle ce que font les clics ; elle se masque dans les réglages.
 
@@ -103,15 +135,15 @@ Le plan « Ascenseur » (E › Plans) montre l'ensemble.
 ```
 src/
   core/     Game (boucle, cycle de vie), Input, réglages, bruit et aléatoire
-  world/    blocs, mini-voxels, modèles, génération, structures, lumière, mesher, World (chunks), worker
+  world/    blocs, mini-voxels, modèles, génération, structures, sanctuaires et donjons (sites), lumière, mesher, World (chunks), worker
   render/   matériaux, textures procédurales, ciel, météo, effets, main et icônes ; image finale (Post), herbe (Grass), corps des animaux (beasts)
   player/   déplacements, collisions, inventaire et recettes
   build/    outils, édition fine (½, ¼), formes, historique, plans
   combat/   corps en voxels destructibles, équilibre et gestes (stance), débris (Gibs), bestiaire, armes
-  systems/  signaux, physique, explosifs, plateformes, ferme, animaux, ambiance, découvertes, ennemis, combat, base, coffres, butin
+  systems/  signaux, physique, explosifs, plateformes, ferme, animaux, ambiance, découvertes, ennemis, combat, base, siège, coffres, butin, effets, gardiens (Bosses), quête, pouvoirs, atlas, montures, voyage, village
   audio/    sons et musique synthétisés
   save/     IndexedDB, import / export
-  ui/       menus et HUD
+  ui/       menus, HUD, carte, dialogues, photo
 ```
 
 Un voxel est un entier 32 bits : id du bloc, puis méta. Un bloc subdivisé (`world/micro.js`) est un voxel `micro` dont la méta est le numéro d'un motif 4×4×4 unique et immuable ; annulation, plans, lumière et eau n'ont donc rien à savoir de son contenu. Les motifs sont enregistrés à côté des voxels, chunk par chunk.
@@ -140,12 +172,17 @@ Principes : le monde est généré à partir de la graine et seules les différe
 - **une arme** : une entrée dans `WEAPONS` (`combat/weapons.js`) ; sa fonction `bite` donne la forme du trou ;
 - **une culture** : un bloc `crop(...)` dans `world/blocks.js`, son dessin par stade dans `CROP` (`world/models.js`) et une ligne dans `CROPS` (`systems/Farm.js`) ;
 - **un animal** : une entrée dans `KINDS` (`render/beasts.js`) : boîtes, articulations, nourriture, biomes ;
+- **un sanctuaire** : une entrée dans `SHRINES` (`world/sites.js`), son gardien dans `FOES`, ses attaques dans `SKILLS` (`systems/Bosses.js`), son pouvoir dans `POWERS` (`systems/Powers.js`) ;
+- **une salle de donjon** : un cas dans `furnish` (`world/sites.js`) ;
+- **un métier** : une entrée dans `JOBS` (`systems/Village.js`) ;
 - **un système** : une classe avec `update(dt)` et, au besoin, `onBlock`, `onChunk`, `serialize`, `deserialize`, déclarée dans `Game.boot`.
 
 Modifier la génération change le terrain des mondes existants : les constructions restent, mais pas forcément au bon niveau.
 
 ## Tests
 
-- `npm test` : génération, lumière, maillage, rotations (sans navigateur).
+- `npm test` : génération, donjons, lumière, maillage, rotations (sans navigateur).
 - Avec `npm run dev` lancé et Chrome installé : `node tests/gameplay.mjs`, `node tests/fine.mjs`, `node tests/flush.mjs`, `node tests/explore.mjs`, `node tests/ui.mjs`, `node tests/hands.mjs`, `node tests/home.mjs`, `node tests/farm.mjs`, `node tests/limbs.mjs`, `node tests/adventure.mjs` (`PART=A`, `B` ou `C` pour les lancer en parallèle ; `farm.mjs` aussi).
+- Siège, quête, village, voyage : `node tests/siege.mjs` (`PART=A`, `B`), `node tests/quest.mjs` (`PART=A`, `B`, `C`), `node tests/village.mjs`, `node tests/travel.mjs` (`PART=A`, `B`). Le jeu y est simulé en accéléré.
+- Après une modification des sources, relancer `npm run dev` avant les tests : le rechargement à chaud peut charger un module deux fois.
 - Planches d'images, à regarder : `node tests/shots.mjs <dossier>` (paysages) et `node tests/poses.mjs <dossier>` (armes et outils en main).

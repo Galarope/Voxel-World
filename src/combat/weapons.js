@@ -8,17 +8,22 @@ export const TIER_DMG = [1, 1.45, 2, 2.75];
  * bite(dir, side, up) : axes de l'entaille [direction, demi-longueur en m] — les voxels les plus proches partent en premier
  */
 export const WEAPONS = [
-  { key: 'sword', names: ['Épée de pierre', 'Épée de fer', 'Épée d’or', 'Épée de cristal'], dmg: 5.5, cd: 0.4, wind: 0.07, reach: 3.3, arc: 0.85, max: 4, knock: 4, tip: 'Rapide, tranche et sectionne', special: 'Tourbillon', scd: 6,
-    bite: (d, s, u) => [[d, 0.5], [s, 0.62], [u, 0.085]] },
-  { key: 'hammer', names: ['Marteau de pierre', 'Marteau de fer', 'Marteau d’or', 'Marteau de cristal'], dmg: 11, cd: 1.4, wind: 0.34, reach: 3.4, arc: 0.4, max: 1, knock: 11, stun: 0.7, splash: 1.7, tip: 'Très lent, broie et repousse', special: 'Onde de choc', scd: 9,
+  { key: 'sword', names: ['Épée de pierre', 'Épée de fer', 'Épée d’or', 'Épée de cristal'], dmg: 5.5, cd: 0.4, wind: 0.07, reach: 2.4, arc: 0.85, max: 4, knock: 4, tip: 'Rapide, tranche et sectionne', special: 'Triple estoc', scd: 6,
+    bite: (d, s, u) => [[d, 0.5], [s, 0.62], [u, 0.085]], stab: (d, s, u) => [[d, 0.95], [s, 0.1], [u, 0.17]] },
+  { key: 'hammer', names: ['Marteau de pierre', 'Marteau de fer', 'Marteau d’or', 'Marteau de cristal'], dmg: 11, cd: 1.4, wind: 0.34, reach: 3.4, arc: 0.4, max: 1, knock: 11, stun: 0.7, splash: 1.7, tip: 'Très lent, broie et repousse', special: 'Colonnes d’éclair', scd: 9,
     bite: (d, s, u) => [[d, 0.34], [s, 0.36], [u, 0.36]] },
   { key: 'bow', names: ['Arc simple', 'Arc renforcé', 'Arc doré', 'Arc de cristal'], dmg: 10, cd: 0.25, draw: 0.8, knock: 3.5, tip: 'À distance, perce jusqu’au cœur', special: 'Flèche explosive', scd: 8,
     bite: (d, s, u) => [[d, 1.1], [s, 0.1], [u, 0.1]] },
 ];
 /** La pioche : seul outil qui casse les blocs */
 export const PICK = { key: 'pick', names: ['Pioche de pierre', 'Pioche de fer', 'Pioche d’or', 'Pioche de cristal'] };
-export const COSTS = [null, [['metal', 3], ['essence', 5]], [['gold', 3], ['essence', 14]], [['crystal', 8], ['essence', 30]]];
-export const ARMOR = { names: ['Sans armure', 'Armure de fer', 'Armure d’or', 'Armure de cristal'], cut: [1, 0.8, 0.64, 0.5], costs: [null, [['metal', 6], ['essence', 4]], [['gold', 5], ['essence', 12]], [['crystal', 10], ['essence', 25]]] };
+/** Prix d'une arme : la première nuit paie à peine le premier palier, le dernier demande une bonne semaine */
+export const COSTS = [null, [['metal', 8], ['essence', 22]], [['metal', 10], ['gold', 8], ['essence', 60]], [['gold', 12], ['crystal', 20], ['essence', 140]]];
+/** La pioche ne sert pas à se battre : moitié moins d'essence */
+export const DIG_COSTS = [null, [['metal', 6], ['essence', 11]], [['gold', 8], ['essence', 30]], [['crystal', 16], ['essence', 70]]];
+/** En Exploration, pas d'essence : la pioche s'améliore avec ce que l'on trouve */
+export const PICK_COSTS = [null, [['metal', 4], ['planks_oak', 8]], [['gold', 4], ['metal', 6]], [['crystal', 12], ['gold', 6]]];
+export const ARMOR = { names: ['Sans armure', 'Armure de fer', 'Armure d’or', 'Armure de cristal'], cut: [1, 0.8, 0.64, 0.5], costs: [null, [['metal', 14], ['essence', 18]], [['metal', 10], ['gold', 10], ['essence', 50]], [['gold', 12], ['crystal', 22], ['essence', 120]]] };
 export const HEAL = 8;
 
 const MAT = [['stone', 'cobble', 0], ['metal', 'c_gray', 0], ['gold', 'c_orange', 0], ['crystal', 'c_cyan', 90]], GRIP = 'planks_dark';

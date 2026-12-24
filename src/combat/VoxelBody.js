@@ -105,15 +105,16 @@ export class VoxelBody {
   }
   /** Creuse n voxels autour d'un point. shape : { axes: [[direction, demi-longueur en mètres] ×3] } — la forme du coup.
    *  → { voxels: [{ p: position, t: texture, g: lueur, c: true si dans un morceau }], lost: [noms des parties arrachées], chunks: [morceaux entiers qui tombent] } */
-  carve(point, axes, n, tough = 1) { // tough > 1 : les articulations résistent (premier coup sur un ennemi en forme)
-    const list = [];
+  carve(point, axes, n, tough = 1, skull = 0) { // tough > 1 : les articulations résistent (premier coup sur un ennemi en forme) ; skull : part de la tête qui tient, quoi qu'il arrive
+    let list = [];
     for (const p of this.parts) {
       if (!p.alive) continue; const c = this.toGrid(p, point), ax = axes.map(([v, r]) => { D.set(v[0], v[1], v[2]).transformDirection(M); return [D.x, D.y, D.z, this.S / r]; });
       for (let i = 0; i < p.tile.length; i++) { if (!p.tile[i] || this.isCore(p, i)) continue; const [x, y, z] = xyz(p.def, i), a = x + 0.5 - c[0], b = y + 0.5 - c[1], e = z + 0.5 - c[2]; let s = 0; for (const q of ax) s += ((a * q[0] + b * q[1] + e * q[2]) * q[3]) ** 2; list.push([s, p, i]); } if (tough > 1) { const a = new Set(p.def.anchor); for (let k = list.length - 1; k >= 0 && list[k][1] === p; k--) if (a.has(list[k][2])) list[k][0] *= tough; }
     }
-    list.sort((a, b) => a[0] - b[0]); return this.remove(list.slice(0, n).map(([, p, i]) => [p, i]), tough > 1);
+    list.sort((a, b) => a[0] - b[0]); const top = skull ? this.by.head : null; if (top?.alive) { const neck = new Set(top.def.anchor); let spare = Math.max(0, top.n - Math.ceil(top.def.count * skull)); list = list.filter(([, p, i]) => p !== top || (!neck.has(i) && spare-- > 0)); }
+    return this.remove(list.slice(0, n).map(([, p, i]) => [p, i]), tough > 1, top);
   }
-  remove(cells, firm) { // firm : les membres restent attachés
+  remove(cells, firm, top) { // firm : les membres restent attachés ; top : celui-ci aussi
     const out = [], lost = [], chunks = [], touched = new Set(), pop = (p, i, c) => { out.push({ p: this.world(p, i), t: p.tile[i] - 1, g: p.def.glow[i], c }); p.tile[i] = 0; p.n--; this.left--; };
     const part = (p, cells) => { const big = cells.length > 7; if (big) chunks.push(this.chunk(p, cells)); for (const i of cells) pop(p, i, big); };
     for (const [p, i] of cells) { if (!p.own) { p.tile = p.tile.slice(); } touched.add(p); if (p.tile[i]) pop(p, i); if (!p.own) { p.own = true; p.fresh = true; } }
@@ -122,13 +123,15 @@ export class VoxelBody {
       if (!p.alive) continue; const seen = new Uint8Array(p.tile.length), q = p.def.anchor.filter((i) => p.tile[i]); if (!q.length) { drop(p); continue; } for (const i of q) seen[i] = 1;
       for (let h = 0; h < q.length; h++) for (const d of N6) { const j = near(p.def, q[h], d); if (j >= 0 && p.tile[j] && !seen[j]) { seen[j] = 1; q.push(j); } }
       for (let i = 0; i < p.tile.length; i++) if (p.tile[i] && !seen[i]) { // un gros morceau du tronc tient encore, un éclat tombe
-        const c = [i]; seen[i] = 1; for (let h = 0; h < c.length; h++) for (const d of N6) { const j = near(p.def, c[h], d); if (j >= 0 && p.tile[j] && !seen[j]) { seen[j] = 1; c.push(j); } } if ((p.def.parent && !firm) || !p.def.trunk || c.length < p.def.count * 0.15) part(p, c);
+        const c = [i]; seen[i] = 1; for (let h = 0; h < c.length; h++) for (const d of N6) { const j = near(p.def, c[h], d); if (j >= 0 && p.tile[j] && !seen[j]) { seen[j] = 1; c.push(j); } } if ((p.def.parent && !firm && p !== top) || !p.def.trunk || c.length < p.def.count * 0.15) part(p, c);
       }
-      for (const k of p.kids) if (k.alive && k.def.need && !firm) { const [x, y, z] = k.def.at; let hold = false; for (let i = 0; i < p.tile.length && !hold; i++) if (p.tile[i]) { const c = xyz(p.def, i); hold = Math.hypot(c[0] + 0.5 - x, c[1] + 0.5 - y, c[2] + 0.5 - z) < k.def.hold; } if (!hold) drop(k); }
+      for (const k of p.kids) if (k.alive && k.def.need && !firm && k !== top) { const [x, y, z] = k.def.at; let hold = false; for (let i = 0; i < p.tile.length && !hold; i++) if (p.tile[i]) { const c = xyz(p.def, i); hold = Math.hypot(c[0] + 0.5 - x, c[1] + 0.5 - y, c[2] + 0.5 - z) < k.def.hold; } if (!hold) drop(k); }
     }
     for (const p of touched) if (p.alive) { p.box = boundsOf(p.def, p.tile); p.tips = null; const g = gridGeometry(p.def, p.tile, p.def.glow, this.S); if (!p.fresh) p.mesh.geometry.dispose(); p.fresh = false; p.mesh.geometry = g; }
     return { voxels: out, lost, chunks };
   }
+  /** Corps remis à neuf : toutes les parties, tous les voxels */
+  restore() { this.parts.forEach((p, i) => { if (p.own) p.mesh.geometry.dispose(); Object.assign(p, { tile: p.def.tile, box: p.def.box, own: false, fresh: false, alive: true, n: p.def.count, tips: null }); p.mesh.geometry = this.model.geos[i]; p.mesh.visible = true; }); this.left = this.total; }
   /** Morceau détaché : ses voxels dans une grille à lui, et sa place dans le monde */
   chunk(p, cells) { const tile = new Uint8Array(p.tile.length); for (const i of cells) tile[i] = p.tile[i]; return { def: p.def, name: p.def.name, tile, n: cells.length, S: this.S, box: boundsOf(p.def, tile), matrix: p.mesh.matrixWorld.clone() }; }
   /** n voxels de surface au hasard (désagrégation au soleil) */

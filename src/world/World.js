@@ -12,9 +12,9 @@ import GenWorker from './worker.js?worker&inline';
 const P = CS + 2, PP = P * P, TOP = [0, 1, 0, 1, 1]; // formes comptant comme sommet d'une colonne : cube, eau, mini-voxels
 
 export class World {
-  constructor(seed, view) {
+  constructor(seed, view, opts = {}) {
     this.seed = seed; this.view = view;
-    this.gen = new Generator(seed);
+    this.gen = new Generator(seed, opts);
     this.chunks = new Map();
     this.edits = new Map();        // clé chunk -> Map(index -> voxel)
     this.dirtyEdits = new Set();   // chunks modifiés depuis la dernière sauvegarde
@@ -29,7 +29,7 @@ export class World {
       const w = new GenWorker(); w.load = 0; w.patterns = 1;
       w.onmessage = (e) => { w.load--; this.onJob(e.data); };
       w.onerror = (e) => console.error('worker', e.message);
-      w.postMessage({ type: 'init', seed }); return w;
+      w.postMessage({ type: 'init', seed, opts }); return w;
     });
   }
   dispose() { this.workers.forEach((w) => w.terminate()); for (const c of this.chunks.values()) this.view.remove(c); this.chunks.clear(); this.jobs.clear(); this.dead = true; }

@@ -12,7 +12,7 @@ export class Signals {
   constructor(game) { this.g = game; this.dirty = new Set(); this.power = new Map(); this.timers = new Map(); this.clocks = new Set(); this.sensors = new Set(); this.fans = new Set(); this.acc = 0; this.time = 0; }
   onChunk(c) { // recense les blocs actifs d'un chunk chargé
     for (let i = 0; i < c.blocks.length; i++) {
-      const v = c.blocks[i], id = v & 255; if (id < 70 || id > 90 || !CABLED[id]) continue;
+      const v = c.blocks[i], id = v & 255; if (id < 70 || (id > 90 && id !== B.dart) || !CABLED[id]) continue;
       const k = pkey(c.cx * 16 + (i & 15), i >> 8, c.cz * 16 + (i >> 4 & 15)), on = (v >> 8) & ON;
       if (id === B.clock) this.clocks.add(k); else if (id === B.sensor) this.sensors.add(k); else if (id === B.fan && on) this.fans.add(k); else if ((id === B.button || id === B.plate) && on) this.timers.set(k, 0.3);
       else if (id === B.inverter) this.dirty.add(k);
@@ -64,6 +64,7 @@ export class Signals {
     if (BLOCKS[id].orient === 'door') { const up = (v >> 8) & 4; if (up) { y--; k = pkey(x, y, z); } on = this.powered(x, y, z) || this.powered(x, y + 1, z); }
     const was = this.power.get(k); this.power.set(k, on);
     if (id === B.slamp || id === B.phantom) { if (!!((v >> 8) & ON) !== on) { this.setOn(x, y, z, on); if (id === B.phantom) g.fx.sparks(x + 0.5, y + 0.5, z + 0.5, 35, 0); } return; }
+    if (id === B.dart) { if (on && !was) this.shoot(x, y, z, (v >> 8) & 7); return; }
     if (was === undefined || was === on) return;
     if (BLOCKS[id].orient === 'door') return g.setDoor(x, y, z, on);
     if (id === B.fan) { this.setOn(x, y, z, on); return; }
@@ -71,6 +72,9 @@ export class Signals {
     if (!on) return;
     if (id === B.tnt || id === B.mega_tnt) g.explosions.ignite(x, y, z); else if (id === B.platform) g.platforms.launch(x, y, z); else if (id === B.note) g.playNote(x, y, z); else if (id === B.firework) g.launchFirework(x, y, z);
   }
+
+  /** Lance-fléchettes : droit devant, sur tout ce qui passe */
+  shoot(x, y, z, f) { const { g } = this, d = DIR6[f] || DIR6[0]; g.combat.launch({ x: x + 0.5 + d[0] * 0.7, y: y + 0.5 + d[1] * 0.7, z: z + 0.5 + d[2] * 0.7, v: d.map((q) => q * 24), g: 5, dmg: 4, trap: true, label: 'Percé par une fléchette' }); g.audio.bow(0.55, x, y, z); g.fx.sparks(x + 0.5 + d[0] * 0.6, y + 0.5 + d[1] * 0.6, z + 0.5 + d[2] * 0.6, g.fx.rainTile, 4, 1, 0.3); }
 
   // Souffleurs : poussent joueur, animaux et particules
   wind(dt) {
