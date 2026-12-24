@@ -14,7 +14,7 @@ import { FULL_OF, contents, isMicro, microable, toPattern } from '../world/micro
 import { SCALES, SIZES, SIZE_NAME, editable, flood, miniature, patch, segment, unitsAt } from './fine.js';
 import { storeSettings } from '../core/settings.js';
 
-const GHOSTS = 10000;
+const GHOSTS = 10000, NEXT = { 4: 2, 2: 1, 1: 4 }, WHOLE = 'Bloc entier';
 
 /**
  * Ce qu'on tient en main décide de ce qu'on fait :
@@ -57,18 +57,22 @@ export class BuildTools {
     if (enter && (this.hand === 'weapon' || (this.hand === 'pick' && (this.g.mode !== 'creative' || ['paint', 'copy', 'paste'].includes(key))))) this.setHand('block');
     if (t !== this.tool) this.prevTool = this.tool; this.tool = t; this.cancel(); this.g.ui.setTool(t); this.g.audio.ui('tick');
   }
-  // — Taille des cubes : ½ ou ¼ de bloc
+  // — Taille des cubes : bloc entier (4), ½ (2) ou ¼ (1)
   get size() { const s = this.g.settings.size; return SIZES.includes(s) ? s : 2; }
-  get sizeLabel() { const k = this.tool.key; return k === 'copy' ? '' : SIZE_NAME[k === 'paste' ? this.scale : this.size]; }
+  get sizeLabel() { const k = this.tool.key; return k === 'copy' ? '' : k === 'paste' ? SIZE_NAME[this.scale] : this.size === 4 ? WHOLE : SIZE_NAME[this.size]; }
   /** Ce que la pioche enlève : un bloc entier (4), ½ ou ¼ */
   get dig() { const s = this.g.settings.dig; return [4, 2, 1].includes(s) ? s : 4; }
   /** Taille du morceau visé par la pioche. Un bloc déjà sculpté se défait cube par cube. */
-  cut(v) { return !editable(v) ? 4 : this.dig === 4 && isMicro(v) ? this.size : this.dig; }
-  cycleSize() { const { g } = this, k = this.tool.key; if (this.hand === 'weapon') return; if (this.hand === 'pick') { g.settings.dig = { 4: 2, 2: 1, 1: 4 }[this.dig]; storeSettings(g.settings); this.cancel(); g.ui.setTool(this.tool); g.audio.ui('tick'); return; } if (k === 'copy') return;
-    if (k === 'paste') this.scale = SCALES[(SCALES.indexOf(this.scale) + 1) % 3]; else { g.settings.size = this.size === 2 ? 1 : 2; storeSettings(g.settings); this.cancel(); } g.ui.setTool(this.tool); g.audio.ui('tick');
+  cut(v) { return !editable(v) ? 4 : this.dig === 4 && isMicro(v) ? Math.min(2, this.size) : this.dig; }
+  cycleSize() { const { g } = this, k = this.tool.key; if (this.hand === 'weapon') return; if (this.hand === 'pick') { g.settings.dig = NEXT[this.dig]; storeSettings(g.settings); this.cancel(); g.ui.setTool(this.tool); g.audio.ui('tick'); return; } if (k === 'copy') return;
+    if (k === 'paste') this.scale = SCALES[(SCALES.indexOf(this.scale) + 1) % 3]; else { g.settings.size = NEXT[this.size]; storeSettings(g.settings); this.cancel(); } g.ui.setTool(this.tool); g.audio.ui('tick');
   }
   get placeSize() { return microable(this.g.inv.placeId) ? this.size : 4; } // portes, dalles et mécanismes se posent entiers
   get regionSize() { return this.points.length ? this.locked : this.tool.key === 'copy' ? 4 : this.removing && this.hand === 'pick' ? this.dig : this.removing || !this.g.inv.placeId ? this.size : this.placeSize; }
+  /** Suit-on la grille des cubes ? Toujours avec un bloc qui se subdivise ; entier, il comble ce qui reste d'une case entamée */
+  get fine() { return this.regionSize < 4 || (!this.removing && this.tool.key !== 'copy' && microable(this.g.inv.placeId)); }
+  /** Un bloc entier n'emmure ni ennemi ni bête */
+  crowded(x, y, z) { return this.g.foes.blocked(x, y, z) || this.g.animals.blocked(x, y, z); }
   cancel() { this.points = []; this.slip = 0; this.drag = null; this.removing = this.hand === 'pick'; this.g.ui.info(''); }
 
   // — Orientation à la pose
@@ -113,9 +117,11 @@ export class BuildTools {
   /** Tracé à main levée : tant que le bouton reste enfoncé, on reste dans la même couche et un seul Ctrl+Z annule tout */
   trace(first, unit, h, size, mat) {
     const ax = h.n.findIndex((q) => q), k = 'xyz'[ax], s = this.trail; if (!first && (!s || s.size !== size || s.k !== k || s.c !== unit[k] || s.rm !== !mat)) return false;
-    const near = !first && Math.max(Math.abs(unit.x - s.last.x), Math.abs(unit.y - s.last.y), Math.abs(unit.z - s.last.z)) <= 24, r = this.patch(near ? segment(s.last, unit) : [unit.x, unit.y, unit.z], size, mat, mat ? 'add' : 'remove');
+    const at = unit.x + ',' + unit.y + ',' + unit.z; if (!first && s.put === at) return false; // déjà posé là : du sable qui tombe n'en rappelle pas d'autre
+    const near = !first && Math.max(Math.abs(unit.x - s.last.x), Math.abs(unit.y - s.last.y), Math.abs(unit.z - s.last.z)) <= 24; let q = near ? segment(s.last, unit) : [unit.x, unit.y, unit.z]; if (mat && size === 4) q = q.filter((_, i) => { const j = i - i % 3; return !this.crowded(q[j], q[j + 1], q[j + 2]); });
+    const r = this.patch(q, size, mat, mat ? 'add' : 'remove');
     if (first) this.trail = { size, k, c: unit[k], rm: !mat, last: unit, act: null }; const t = this.trail; t.last = unit; if (!r.list.length) return false;
-    if (!this.applyFine(mat ? 'Pose' : 'Sculpture', r, size, { mat, action: t.act?.live ? t.act : undefined })) return false; t.act = this.stroke; this.g.stats[mat ? 'placed' : 'broken']++; return true;
+    if (!this.applyFine(mat ? 'Pose' : 'Sculpture', r, size, { mat, action: t.act?.live ? t.act : undefined })) return false; t.act = this.stroke; t.put = at; this.g.stats[mat ? 'placed' : 'broken']++; return true;
   }
 
   // — Actions unitaires
@@ -161,10 +167,10 @@ export class BuildTools {
   aimPoint() { // cellule visée pour le prochain point, selon l'outil et l'ancrage
     const { g, tool, points } = this, h = this.hit, e = g.player.eye, d = g.player.forward, s = this.regionSize, u = s / 4;
     if (!points.length) {
-      const far = s < 4 ? this.fineHit : this.farHit; if (!far) return null;
-      if (s < 4) { const q = unitsAt(far, s); return this.removing || g.input.down('crouch') ? q.inside : q.outside; }
+      const fine = this.fine, far = fine ? this.fineHit : this.farHit; this.slip = 0; if (!far) return null;
+      if (fine) { const q = unitsAt(far, s); return this.removing || g.input.down('crouch') ? q.inside : q.outside; }
       if (this.removing || tool.key === 'copy' || g.input.down('crouch')) return { x: far.x, y: far.y, z: far.z };
-      this.slip = 0; if (g.inv.placeId && !['door', 'attach'].includes(BLOCKS[g.inv.placeId].orient)) { const q = this.poseAt(far); if (!q.error) { this.slip = SHIFT(q.v) << 16; return { x: q.x, y: q.y, z: q.z }; } } // toute la région suit le décalage du premier point
+      if (g.inv.placeId && !['door', 'attach'].includes(BLOCKS[g.inv.placeId].orient)) { const q = this.poseAt(far); if (!q.error) { this.slip = SHIFT(q.v) << 16; return { x: q.x, y: q.y, z: q.z }; } } // toute la région suit le décalage du premier point
       return REPLACE[far.v & 255] ? { x: far.x, y: far.y, z: far.z } : { x: far.x + far.n[0], y: far.y + far.n[1], z: far.z + far.n[2] };
     }
     const a = points[0], c = [a.x + 0.5, a.y + 0.5, a.z + 0.5], o = [e.x / u, e.y / u, e.z / u], MAX = s < 4 ? 128 : 64;
@@ -202,7 +208,7 @@ export class BuildTools {
     const { g } = this, w = g.world, id = g.inv.placeId, n = cells.length / 3, s = this.regionSize, max = s < 4 ? MAX_CELLS : 16384; if (n > max) return g.ui.toast(`Zone trop grande (maximum ${max.toLocaleString('fr-FR')} ${s < 4 ? 'cubes' : 'blocs'})`, 'warn');
     if (!remove && !id) return g.ui.toast('Choisissez d’abord un bloc', 'warn');
     if (!remove && (BLOCKS[id].orient === 'door' || BLOCKS[id].orient === 'attach')) return g.ui.toast('Ce bloc se pose à l’unité', 'warn');
-    if (s < 4) { const r = this.patch(cells, s, id, remove ? 'remove' : 'add'); if (!r.list.length) return g.ui.toast('Rien à modifier ici'); if (this.applyFine(`${this.tool.name} ${SIZE_NAME[s]} (${r.units.length})`, r, s, { mat: remove ? 0 : id })) g.stats[remove ? 'broken' : 'placed'] += r.units.length; return; }
+    if (this.fine) { const r = this.patch(cells, s, id, remove ? 'remove' : 'add'); if (!r.list.length) return g.ui.toast('Rien à modifier ici'); if (this.applyFine(`${this.tool.name}${s < 4 ? ' ' + SIZE_NAME[s] : ''} (${r.units.length})`, r, s, { mat: remove ? 0 : id })) g.stats[remove ? 'broken' : 'placed'] += r.units.length; return; }
     const list = [], v = remove ? 0 : V(id, this.regionMeta(id)) | this.slip;
     if (!remove && SHIFT(v) && FULL_OF[BLOCKS[id].key]) { const u = []; for (let i = 0; i < cells.length; i += 3) for (const q of this.shapeUnits(v, cells[i], cells[i + 1], cells[i + 2])) u.push(q); if (!this.placeShape(`${this.tool.name} (${n})`, id, u, n)) g.ui.toast('Rien à modifier ici'); return; }
     for (let i = 0; i < cells.length; i += 3) { const [x, y, z] = [cells[i], cells[i + 1], cells[i + 2]], c = w.get(x, y, z); if (remove ? c && (c & 255) !== B.bedrock : REPLACE[c & 255] && !overlapsBlock(g.player, x, y, z, collision(v))) list.push([x, y, z, v, c]); }
@@ -282,8 +288,8 @@ export class BuildTools {
     const d = this.drag; if (!d || held) return; this.drag = null; if (this.g.clock - d.t < 0.3) return; const c = this.corners(); if (c && (c[1].x !== d.a.x || c[1].y !== d.a.y || c[1].z !== d.a.z)) this.regionClick(this.removing);
   }
   single(dt, L, R, l1, r1) {
-    const { g, hit: h } = this, ps = this.placeSize, bs = h ? this.cut(h.v) : 4; if (!L && !R) this.trail = null;
-    if (R && ps < 4 && !(h && this.usable(h) && !this.trail)) { // pose fine
+    const { g, hit: h } = this, ps = this.placeSize, fine = microable(g.inv.placeId), bs = h ? this.cut(h.v) : 4; if (!L && !R) this.trail = null;
+    if (R && fine && !(h && this.usable(h) && !this.trail)) { // sur la grille des cubes
       const f = this.fineHit; if (r1 && !f) g.hand.hit(); if (f && (r1 || this.cool <= 0)) { this.trace(r1, unitsAt(f, ps).outside, f, ps, g.inv.placeId); this.cool = r1 ? 0.22 : 0.02; }
     } else if (R && h && (r1 || this.cool <= 0)) { if (this.usable(h)) { if (r1) this.use(h); } else { this.placeAt(h, r1); this.cool = r1 ? 0.26 : 0.13; } } else if (r1 && !h) g.hand.hit();
     if (!L) { this.mine = 0; this.mineKey = ''; g.ui.mining(0); return; }
@@ -305,7 +311,7 @@ export class BuildTools {
       if (use) around(h.v, h.x, h.y, h.z); else if (h && this.hand === 'pick') { // ce que la pioche va enlever, exactement
         const bs = this.cut(h.v), u = bs / 4, s = this.mine > 0 && g.mode !== 'creative' ? Math.sin(this.mine * 40) * 0.012 : 0; if (bs === 4) around(h.v, h.x, h.y, h.z, s); else { const q = unitsAt(h, bs).inside; setBox(outline, q.x * u - s, q.y * u - s, q.z * u - s, (q.x + 1) * u + s, (q.y + 1) * u + s, (q.z + 1) * u + s, 0.008); }
       } else if (id && this.build) { // où le bloc va se poser, exactement — en rouge s'il n'y a pas la place
-        if (this.placeSize < 4) { const f = this.fineHit, u = this.placeSize / 4; if (f) { const q = unitsAt(f, this.placeSize).outside, ok = q.y * u >= 1 && !overlapsBlock(g.player, q.x * u, q.y * u, q.z * u, [[0, 0, 0, u, u, u]]); ink(ok ? 0xffffff : 0xff4a3c, 0.95); setBox(outline, q.x * u, q.y * u, q.z * u, (q.x + 1) * u, (q.y + 1) * u, (q.z + 1) * u, 0.012); if (ok) ghost.addVoxel(id, (q.x + 0.5) * u, (q.y + 0.5) * u, (q.z + 0.5) * u, u * 0.985, 1, 0.2, 0.06, pulse); } } else if (h) {
+        if (microable(id)) { const f = this.fineHit, u = this.placeSize / 4; if (f) { const q = unitsAt(f, this.placeSize).outside, ok = q.y * u >= 1 && !overlapsBlock(g.player, q.x * u, q.y * u, q.z * u, [[0, 0, 0, u, u, u]]) && !(u === 1 && this.crowded(q.x, q.y, q.z)); ink(ok ? 0xffffff : 0xff4a3c, 0.95); setBox(outline, q.x * u, q.y * u, q.z * u, (q.x + 1) * u, (q.y + 1) * u, (q.z + 1) * u, 0.012); if (ok) ghost.addVoxel(id, (q.x + 0.5) * u, (q.y + 0.5) * u, (q.z + 0.5) * u, u * 0.985, 1, 0.2, 0.06, pulse); } } else if (h) {
           const q = this.poseAt(h); if (!q.error && q.y > 0 && q.y < CH) { const ok = !overlapsBlock(g.player, q.x, q.y, q.z, collision(q.v)), b = hitBox(q.v, w.mask(q.x, q.y, q.z, q.v & 255)); ink(ok ? 0xffffff : 0xff4a3c, 0.95); setBox(outline, q.x + b[0], q.y + b[1], q.z + b[2], q.x + b[3], q.y + b[4], q.z + b[5], 0.012); if (ok) this.ghostVoxel(q.v, q.x, q.y, q.z, pulse); }
         }
       }
@@ -317,7 +323,7 @@ export class BuildTools {
       const c = this.corners(), s = this.regionSize, u = s / 4;
       if (c) {
         const [a, b] = c, x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), z0 = Math.min(a.z, b.z), x1 = Math.max(a.x, b.x) + 1, y1 = Math.max(a.y, b.y) + 1, z1 = Math.max(a.z, b.z) + 1;
-        const [ox, oy, oz] = s === 4 && !this.removing && this.slip ? offset(id | this.slip) : [0, 0, 0]; setBox(region, x0 * u + ox, y0 * u + oy, z0 * u + oz, x1 * u + ox, y1 * u + oy, z1 * u + oz, 0.03); const copy = tool.key === 'copy'; region.material.color.set(this.removing ? 0xff6b5e : copy ? 0x8fe8ff : 0xffffff);
+        const [ox, oy, oz] = s === 4 && !this.removing && !this.fine && this.slip ? offset(id | this.slip) : [0, 0, 0]; setBox(region, x0 * u + ox, y0 * u + oy, z0 * u + oz, x1 * u + ox, y1 * u + oy, z1 * u + oz, 0.03); const copy = tool.key === 'copy'; region.material.color.set(this.removing ? 0xff6b5e : copy ? 0x8fe8ff : 0xffffff);
         const key = [x0, y0, z0, x1, y1, z1, tool.key, s, this.removing, g.clock * 4 | 0].join(); if (key !== this.key) { this.key = key; this.cells = copy ? [] : tool.cells(a, b); this.showAt = this.visibleCells(s); } const n = this.cells.length / 3, red = faceTile(B.c_red, 0), t0 = id ? faceTile(id, 0) : red, t1 = id ? faceTile(id, 3) : red;
         if (n <= GHOSTS && (this.points.length || id)) for (const i of this.showAt) { const x = (this.cells[i] + 0.5) * u + ox, y = (this.cells[i + 1] + 0.5) * u + oy, z = (this.cells[i + 2] + 0.5) * u + oz; if (this.removing) { if (this.points.length) ghost.add(x, y, z, u + 0.02, u + 0.02, u + 0.02, 0, 0, 0, red, red, red, 1, 0.3, 0.1, 0.4); } else ghost.add(x, y, z, u * 0.98, u * 0.98, u * 0.98, 0, 0, 0, t0, t1, t0, 1, 0.25, 0.06, pulse); }
         if (this.points.length) g.ui.info(`${x1 - x0} × ${z1 - z0} × ${y1 - y0}` + (copy ? '' : s < 4 ? ` · ${n} cubes de ${SIZE_NAME[s]}` : ` · ${n} bloc${n > 1 ? 's' : ''}`) + (tool.steps === 3 && this.points.length === 2 ? ' · réglez la hauteur' : '')); else g.ui.info(copy ? 'Premier coin de la zone à copier' : '');
@@ -327,9 +333,9 @@ export class BuildTools {
   }
   /** Cellules de l'aperçu réellement modifiables (mises en cache un quart de seconde) */
   visibleCells(s) {
-    const { cells: c, removing: rm } = this, w = this.g.world, out = []; if (c.length / 3 > GHOSTS) return out;
+    const { cells: c, removing: rm, fine } = this, w = this.g.world, out = []; if (c.length / 3 > GHOSTS) return out;
     for (let i = 0; i < c.length; i += 3) {
-      if (s === 4) { if (rm ? w.get(c[i], c[i + 1], c[i + 2]) : w.replaceable(c[i], c[i + 1], c[i + 2])) out.push(i); continue; }
+      if (s === 4) { const v = w.get(c[i], c[i + 1], c[i + 2]); if (rm ? v : REPLACE[v & 255]) { out.push(i); continue; } if (rm || !fine || microable(v & 255) || !editable(v)) continue; }
       let ok = false; for (let k = 0; k < s * s * s && !ok; k++) { const m = w.getSub(c[i] * s + k % s, c[i + 1] * s + (k / s / s | 0), c[i + 2] * s + (k / s | 0) % s); ok = rm ? m > 0 : m === 0; } if (ok) out.push(i);
     }
     return out;

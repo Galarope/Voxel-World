@@ -125,13 +125,14 @@ export class Combat {
   upgrade(k) { const c = this.cost(k), { inv } = this.g; if (!c || c.some(([id, n]) => inv.count(id) < n)) return false; for (const [id, n] of c) inv.take(id, n); if (k === 'armor') this.armor++; else this.lv[k]++; inv.onChange(); this.g.audio.forge(); return true; }
 
   update(dt) {
-    const { g } = this; if (!this.on) { this.draw = 0; this.combo = null; this.rays.length = 0; if (this.shots.length || this.stuck.length) this.fly(dt); return; }
+    const { g } = this; if (!this.on) { this.draw = 0; this.target = this.combo = null; this.rays.length = 0; if (this.shots.length || this.stuck.length) this.fly(dt); return; }
     this.cd = Math.max(0, this.cd - dt); this.safe = Math.max(0, this.safe - dt); this.calm += dt; this.spec = this.spec.map((s) => Math.max(0, s - dt)); if (!this.armed || g.state !== 'play') { this.draw = 0; if (g.state !== 'play') this.pending = this.combo = null; }
     if (this.pending && (this.pending.t -= dt) <= 0) { const q = this.pending; this.pending = null; this.land(q); }
     const C = this.combo; if (C && (C.t -= dt) <= 0) { this[C.act](C); if (++C.n > 2) this.combo = null; else { C.t += GAP[C.act]; if (C.act === 'stab') g.hand.attack('stab' + C.n, 0.34, 1, 0.12); } } this.glare(dt);
     if (this.alive && this.hp < this.max) { const home = g.base.close(g.player.pos, 12); if (this.calm > (home ? 3 : 7)) this.hp = Math.min(this.max, this.hp + dt * (home ? 1.6 : 0.45)); }
     if (this.grave && Math.hypot(this.grave.x - g.player.pos.x, this.grave.y - g.player.pos.y, this.grave.z - g.player.pos.z) < 3 && this.alive) this.grave = null; this.fly(dt);
-    if ((this.seen -= dt) <= 0 || this.target?.dead) { if (this.target && this.seen <= 0) this.target = null; } if (this.alive) { const e = g.player.eye, h = g.foes.pick([e.x, e.y, e.z], g.player.forward, Math.min(26, (g.tools.hit?.t ?? 26))); if (h) { this.target = h.f; this.seen = Math.max(this.seen, 0.6); } this.aim = !!h; }
+    const T = this.target; if (T && (T.dead || !g.foes.list.includes(T))) this.seen = T.hp > 0 ? 0 : Math.min(this.seen, 0.5); // tué : sa barre se vide puis s'efface ; disparu : elle s'efface aussitôt
+    if ((this.seen -= dt) <= 0) this.target = null; if (this.alive) { const e = g.player.eye, h = g.foes.pick([e.x, e.y, e.z], g.player.forward, Math.min(26, (g.tools.hit?.t ?? 26))); if (h) { this.target = h.f; this.seen = Math.max(this.seen, 0.6); } this.aim = !!h; }
   }
   serialize() { return { hp: this.hp, lv: this.lv, armor: this.armor, sel: this.sel, kit: this.kit, guided: this.guided, grave: this.grave }; }
   deserialize(d) { if (!d) return; this.hp = d.hp ?? 20; Object.assign(this.lv, d.lv); this.armor = d.armor | 0; this.sel = d.sel | 0; this.kit = !!d.kit; this.guided = !!d.guided; this.grave = d.grave || null; }

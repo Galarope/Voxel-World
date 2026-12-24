@@ -1,11 +1,11 @@
-// Édition fine : la construction se fait en cubes de ½ ou ¼ de bloc.
+// Édition fine : la construction se fait en blocs entiers ou en cubes de ½ ou ¼ de bloc.
 // « size » = côté en mini-voxels (4 = bloc entier, 2 = ½, 1 = ¼) ; une « unité » est un cube de ce côté.
 import { B, BLOCKS, OPAQUE, PLANT, REPLACE } from '../world/blocks.js';
 import { CH, DIR6, pkey } from '../world/constants.js';
 import { FULL_OF, intern, isMicro, microable, sidx, toPattern } from '../world/micro.js';
 import { overlapsBlock } from '../player/physics.js';
 
-export const SIZES = [2, 1], SCALES = [4, 2, 1], SIZE_NAME = { 4: 'Réel', 2: '½', 1: '¼' }; // SCALES : échelle des plans à coller
+export const SIZES = [4, 2, 1], SCALES = [4, 2, 1], SIZE_NAME = { 4: 'Réel', 2: '½', 1: '¼' }; // SCALES : échelle des plans à coller
 /** Ce bloc peut-il être retaillé ? (les objets et mécanismes restent entiers) */
 export const editable = (v) => { const id = v & 255; return isMicro(v) || microable(id) || !!FULL_OF[BLOCKS[id]?.key]; };
 /** Unités touchées par un rayon : dans la matière, et juste devant */
@@ -26,14 +26,15 @@ export function patch(world, units, size, mat, mode, player) {
     if (mode === 'add' && player && overlapsBlock(player, ux * u, uy * u, uz * u, [[0, 0, 0, u, u, u]])) continue;
     const key = pkey(x, y, z); let c = cells.get(key);
     if (c === undefined) { const old = world.get(x, y, z); c = world.isLoaded(x, z) && !(PLANT[old & 255] && !REPLACE[old & 255]) ? { x, y, z, old, p: toPattern(old) } : { p: null }; cells.set(key, c); }
-    if (!c.p) continue; let hit = false; const bx = (ux & k - 1) * size, by = (uy & k - 1) * size, bz = (uz & k - 1) * size;
+    if (!c.p) continue; let hit = false, n = 0; const bx = (ux & k - 1) * size, by = (uy & k - 1) * size, bz = (uz & k - 1) * size;
     for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) for (let d = 0; d < size; d++) {
       const j = sidx(bx + d, by + a, bz + b), m = c.p[j]; if (mode === 'add' ? m : !m || m === id) continue;
-      if (m) inc(lost, m); if (mode === 'remove') c.p[j] = 0; else { c.p[j] = id; inc(used, id); } hit = c.hit = true;
+      if (m) inc(lost, m); if (mode === 'remove') c.p[j] = 0; else { c.p[j] = id; inc(used, id); } hit = c.hit = true; n++;
     }
+    if (n === 64 && mode === 'add') c.v = id; // bloc entier dans une case vide : un vrai bloc, le sable tombe
     if (hit) done.push(i);
   }
-  return { list: [...cells.values()].filter((c) => c.hit).map((c) => [c.x, c.y, c.z, intern(c.p), c.old]), used, lost, units: done };
+  return { list: [...cells.values()].filter((c) => c.hit).map((c) => [c.x, c.y, c.z, c.v ?? intern(c.p), c.old]), used, lost, units: done };
 }
 
 /** Mini-voxels de surface reliés au point de départ et de même matière */

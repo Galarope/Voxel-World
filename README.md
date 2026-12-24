@@ -99,7 +99,7 @@ Un clic sur un ennemi proche ressort l'arme, quoi qu'on tienne. Les armes ne cas
 | Molette, rangée des chiffres | Choisir une case de la barre |
 | B | Passer des blocs à l'outil, et retour |
 | Clic molette | Prendre en main le bloc visé |
-| X | Taille : cubes de ½ ou ¼ avec un bloc ; bloc entier, ½ ou ¼ avec la pioche |
+| X | Taille : bloc entier, ½ ou ¼, pour les blocs comme pour la pioche (deux réglages séparés) |
 | Tab (maintenu), A | Formes (mur, sol, sphère…), dernière forme ↔ bloc |
 | R | Tourner le plan ou le bloc visé |
 | Ctrl+Z / Ctrl+Y | Annuler / refaire |
@@ -112,9 +112,10 @@ Une ligne au-dessus de la barre rappelle ce que font les clics ; elle se masque 
 
 ## Construire
 
-On pose des cubes de ½ ou ¼ de bloc (`X`).
+On pose des blocs entiers ou des cubes de ½ ou ¼ de bloc (`X`).
 
 - Bouton maintenu : le tracé reste dans la couche de départ, et un seul Ctrl+Z annule tout le trait.
+- Un bloc entier suit la grille du monde. Dans une case déjà entamée par des cubes plus petits, il comble l'espace libre.
 - Formes : appuyer, tirer, relâcher, ou bien un clic par coin. Le bouton opposé annule. En créatif, la même forme avec la pioche creuse la zone.
 - La pioche enlève un bloc entier, mais un bloc déjà sculpté se défait cube par cube.
 - Un plan se colle à taille réelle ; `X` le réduit en maquette au ½ ou au ¼.
