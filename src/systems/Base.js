@@ -15,7 +15,7 @@ export class Base {
   }
   dawn(held) { this.out = false; this.hp = held ? this.max : this.max * 0.5; }
   cost() { const t = this.tier + 1; return t > 3 ? null : HEARTH.costs[t].map(([k, n]) => [B[k], n]); }
-  upgrade() { const c = this.cost(), { inv } = this.g; if (!c || !this.at || c.some(([id, n]) => inv.count(id) < n)) return false; for (const [id, n] of c) inv.take(id, n); const q = this.hp / this.max; this.tier++; this.hp = q * this.max; this.g.audio.forge(); return true; }
+  upgrade() { const c = this.cost(); if (!c || !this.at || !this.g.storage.spend(c)) return false; const q = this.hp / this.max; this.tier++; this.hp = q * this.max; this.g.audio.forge(); return true; }
   shields(x, z) { return !!this.at && !this.out && Math.hypot(this.at[0] - x, this.at[2] - z) < SHIELD; }
   close(p, r) { return !!this.at && Math.hypot(this.at[0] + 0.5 - p.x, this.at[1] - p.y, this.at[2] + 0.5 - p.z) < r; }
   /** Le dernier foyer posé ou touché devient la base ; les précédents (old) prennent le relais s'il disparaît */
@@ -39,7 +39,7 @@ export class Base {
     const { g } = this, w = g.world, me = g.player.pos;
     for (const [k, t] of this.turrets) {
       const [x, y, z] = unkey(k); if (Math.abs(x - me.x) + Math.abs(z - me.z) > 70) continue; const v = w.get(x, y, z); if ((v & 255) !== B.turret) { if (w.isLoaded(x, z)) this.turrets.delete(k); continue; } const o = offset(v), p = [x + o[0] + 0.5, y + o[1] + 0.72, z + o[2] + 0.5]; t.cd -= dt;
-      if ((t.scan = (t.scan || 0) - dt) <= 0) { t.scan = 0.3; t.f = null; let bd = 16; for (const f of g.foes.list) { const d = Math.hypot(f.pos.x - p[0], f.pos.y + f.h * 0.6 - p[1], f.pos.z - p[2]); if (f.dead || d > bd) continue; const u = [f.pos.x - p[0], f.pos.y + f.h * 0.6 - p[1], f.pos.z - p[2]].map((q) => q / d * 0.75); if (g.foes.sightline(p.map((q, i) => q + u[i]), [f.pos.x, f.pos.y + f.h * 0.6, f.pos.z])) { bd = d; t.f = f; } } }
+      if ((t.scan = (t.scan || 0) - dt) <= 0) { t.scan = 0.3; t.f = null; let bd = 16; for (const f of g.foes.list) { const d = Math.hypot(f.pos.x - p[0], f.pos.y + f.h * 0.6 - p[1], f.pos.z - p[2]); if (f.dead || f.under || d > bd) continue; const u = [f.pos.x - p[0], f.pos.y + f.h * 0.6 - p[1], f.pos.z - p[2]].map((q) => q / d * 0.75); if (g.foes.sightline(p.map((q, i) => q + u[i]), [f.pos.x, f.pos.y + f.h * 0.6, f.pos.z])) { bd = d; t.f = f; } } }
       let pitch = 0; if (t.f && !t.f.dead) { const f = t.f, d = [f.pos.x - p[0], 0, f.pos.z - p[2]], l = Math.hypot(d[0], d[2]), T0 = l / 30; d[0] += f.vel.x * T0; d[2] += f.vel.z * T0; d[1] = f.pos.y + f.h * 0.6 - p[1] + 5 * T0 * T0; t.yaw = Math.atan2(d[0], d[2]); pitch = Math.atan2(d[1], l); if (t.cd <= 0) { t.cd = 1.25; const n = Math.hypot(...d), u = d.map((q) => q / n); g.combat.launch({ x: p[0] + u[0] * 0.75, y: p[1] + u[1] * 0.75, z: p[2] + u[2] * 0.75, v: u.map((q) => q * 30), g: 10, dmg: 7.5, turret: true }); g.audio.bow(0.5, ...p); t.kick = 1; } } else t.yaw += dt * 0.35;
       t.kick = Math.max(0, (t.kick || 0) - dt * 6); const s = Math.sin(t.yaw), c = Math.cos(t.yaw), l = g.fx.light(x, y + 1, z), at = (f, r, u, a, b, e, tl) => g.fx.batch.add(p[0] + s * f + c * r, p[1] + u + f * Math.sin(pitch) * 0.9, p[2] + c * f - s * r, a, b, e, 0, t.yaw, 0, tl, tl, tl, l[0], l[1], 0.03); const q = 0.42 - t.kick * 0.12; at(q, 0.09, 0, 0.09, 0.09, 0.42, this.tile.dark); at(q, -0.09, 0, 0.09, 0.09, 0.42, this.tile.dark); at(q + 0.2, 0, 0, 0.32, 0.13, 0.08, this.tile.metal);
     }

@@ -8,7 +8,7 @@ const N = new THREE.Vector3(), K = new THREE.Vector3(), OUT = { a: 0, s: 0, d: 0
 
 export class Gibs {
   constructor(game, scene) { this.g = game; this.scene = scene; this.list = []; this.tile = T('essence'); this.hush = 0; }
-  get max() { return [12, 28, 52][this.g.settings.quality]; }
+  get max() { return [12, 28, 52][this.g.quality]; }
   /** c : morceau (VoxelBody.chunk) ; v : vitesse de départ ; o : { life, spin } */
   add(c, v, o = {}) {
     while (this.list.length >= this.max) this.free(this.list.shift());

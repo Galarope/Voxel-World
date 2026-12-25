@@ -7,7 +7,7 @@ import { overlapsBlock } from '../player/physics.js';
 
 const R = 44, W = R * 2 + 1, H = 44, LOW = 22, N = W * W * H, NO = 255, SIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const KEEP = new Set(['crate', 'chest', 'hearth', 'bed', 'altar', 'bedrock'].map((k) => B[k])); // jamais cassés
-const DIG = { walker: 1, archer: 0.5, gel: 0.4, gelbaby: 0.2, boomer: 0.6, golem: 3.5, titan: 8 };
+const DIG = { walker: 1, archer: 0.5, gel: 0.4, gelbaby: 0.2, boomer: 0.6, golem: 3.5, titan: 8, mole: 1.3, wolf: 0.6, bat: 0.3 };
 /** Secondes de coups pour un rôdeur */
 const effort = (v) => { const b = matOf(v), h = Math.min(1.6, b.hard); return b.key === 'door_metal' ? 26 : Math.max(0.5, h * h * 14); };
 

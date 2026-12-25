@@ -67,3 +67,21 @@ export const BUILTIN = [
   make('Grand trampoline', 5, 4, 5, (p) => { for (let z = 0; z < 5; z++) for (let x = 0; x < 5; x++) { p(x, 0, z, x === 0 || z === 0 || x === 4 || z === 4 ? B.c_orange : B.trampoline); } for (const [x, z] of [[0, 0], [4, 0], [0, 4], [4, 4]]) { p(x, 1, z, B.fence); p(x, 2, z, B.lamp); } }),
   make('Arc-en-ciel', 23, 12, 2, (p) => { const c = ['c_red', 'c_orange', 'c_yellow', 'c_lime', 'c_cyan', 'c_blue', 'c_purple'].map((k) => B[k]); for (let y = 0; y < 12; y++) for (let x = 0; x < 23; x++) { const d = Math.hypot(x - 11, y) - 0.2, i = Math.round(11 - d); if (i >= 0 && i < 7) { p(x, y, 0, c[i]); p(x, y, 1, c[i]); } } }),
 ];
+/** Plans gagnés avec le carnet (systems/Rewards.js) */
+export const SPECIAL = [
+  make('Moulin', 11, 18, 11, (p) => {
+    for (let y = 0; y < 12; y++) for (let z = 0; z < 11; z++) for (let x = 0; x < 11; x++) { const d = Math.hypot(x - 5, z - 5), R = 4.6 - y * 0.12; if (d > R) continue; const edge = d > R - 1.1; p(x, y, z, y === 0 ? B.cobble : edge ? (y < 3 ? B.cobble : (y === 5 || y === 9) && (x === 5 || z === 5) ? B.glass : B.marble) : y === 6 ? B.planks_oak : 0); }
+    for (let k = 0; k < 5; k++) for (let z = 0; z < 11; z++) for (let x = 0; x < 11; x++) if (Math.hypot(x - 5, z - 5) < 4.3 - k * 0.95) p(x, 12 + k, z, B.planks_dark);
+    p(5, 1, 9, V(B.door, S)); p(5, 2, 9, V(B.door, S | 4)); for (let z = 6; z < 9; z++) for (const y of [1, 2]) p(5, y, z, 0); for (let y = 1; y < 10; y++) p(5, y, 2, V(B.ladder, 2)); p(3, 1, 5, B.hay); p(7, 1, 5, B.hay); p(5, 5, 5, B.lamp); p(5, 11, 5, B.lamp);
+    for (let k = 1; k < 6; k++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { p(5 + a * k, 11 + b * k, 10, B.log_oak); if (k > 1) p(5 + a * k - b, 11 + b * k + a, 10, B.c_white); } p(5, 11, 10, B.log_pine); p(5, 11, 9, B.log_pine);
+  }),
+  make('Phare', 11, 24, 11, (p) => {
+    for (let y = 0; y < 18; y++) for (let z = 0; z < 11; z++) for (let x = 0; x < 11; x++) { const d = Math.hypot(x - 5, z - 5), R = y < 2 ? 5.2 : 4.1 - y * 0.06; if (d > R) continue; p(x, y, z, y === 0 || d > R - 1.15 ? (y < 2 ? B.stone_bricks : (y >> 2) & 1 ? B.c_red : B.marble) : 0); }
+    for (let y = 1; y < 18; y++) p(5, y, 3, V(B.ladder, 2)); for (const y of [1, 2]) { p(5, y, 8, V(B.door, S | (y === 2 ? 4 : 0))); p(5, y, 9, 0); p(5, y, 10, 0); }
+    for (let z = 0; z < 11; z++) for (let x = 0; x < 11; x++) { const d = Math.hypot(x - 5, z - 5); if (d < 4.7) { if (!(x === 5 && z === 3)) p(x, 18, z, B.slate); if (d > 3.7) p(x, 19, z, B.fence_metal); } if (Math.abs(d - 2.2) < 0.6) for (let y = 19; y < 22; y++) p(x, y, z, x === 5 && z < 4 && y < 21 ? 0 : B.glass); if (d < 3.2) p(x, 22, z, B.c_red); if (d < 1.6) p(x, 23, z, B.c_red); } for (let y = 19; y < 22; y++) p(5, y, 5, B.starlamp);
+  }),
+  make('Colosse', 13, 17, 7, (p) => {
+    const box = (x0, y0, z0, x1, y1, z1, f) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) p(x, y, z, f(x, y, z)); }, rock = (x, y, z) => ((x * 7 + y * 13 + z * 5) % 17 < 3 ? B.moss : (x + y * 2 + z * 3) % 5 === 0 ? B.cobble : B.stone);
+    box(1, 0, 0, 11, 0, 6, () => B.marble); box(3, 1, 2, 5, 5, 4, rock); box(7, 1, 2, 9, 5, 4, rock); box(2, 6, 1, 10, 11, 5, rock); box(0, 4, 2, 1, 11, 4, rock); box(11, 4, 2, 12, 11, 4, rock); box(4, 12, 1, 8, 15, 5, rock); for (const x of [5, 7]) p(x, 14, 1, B.lamp); box(5, 8, 1, 7, 9, 1, () => B.crystal); for (const [x, z] of [[4, 1], [8, 1], [4, 5], [8, 5], [6, 3]]) p(x, 16, z, B.gold);
+  }),
+];

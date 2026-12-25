@@ -147,6 +147,13 @@ const PAINT = {
   fish(g, r) { facets(g, r, '#6fb4d8', 4, 0.08); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) disc(g, 'rgba(210,238,250,.45)', 8 + i * 16 + (j & 1) * 8, 8 + j * 16, 5); }, fish_gold(g, r) { facets(g, r, '#f7a63a', 4, 0.08); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) disc(g, 'rgba(255,236,160,.55)', 8 + i * 16 + (j & 1) * 8, 8 + j * 16, 5); },
   broth(g, r) { facets(g, r, '#c98a4c', 4, 0.05); disc(g, '#f3e6d2', 20, 24, 8); disc(g, '#d9534f', 42, 40, 7); disc(g, '#86cc5c', 44, 18, 4); }, yolk(g, r) { facets(g, r, '#ffd25a', 4, 0.05); },
   skin_a: (g, r) => facets(g, r, '#f2c29b', 2, 0.02), skin_b: (g, r) => facets(g, r, '#c98d62', 2, 0.02), skin_c: (g, r) => facets(g, r, '#7f5239', 2, 0.02),
+  magma(g, r) { facets(g, r, '#ff7a24', 4, 0.2); flecks(g, r, ['#ffc04a', '#ffe08a'], 6, 3, 6); flecks(g, r, ['#4a2430', '#38202e', '#5c2c30'], 11, 6, 11); },
+  ether_ore: ore(['#c9fff4', '#3fe0c8']), ether(g, r) { facets(g, r, '#48dcc8', 3, 0.2); bevel(g, 0.2); poly(g, 'rgba(255,255,255,.55)', [[10, 30], [30, 10], [36, 14], [14, 36]]); disc(g, '#e8fffb', 44, 46, 4); },
+  glow_moss(g, r) { facets(g, r, '#1f7f80', 4, 0.1); flecks(g, r, ['#3fc0a8', '#2a9a90', '#8ff0d0'], 16, 2, 4.5); }, glow_shroom(g, r) { facets(g, r, '#3a78e8', 4, 0.08); for (const [x, y, s] of [[16, 18, 7], [44, 12, 5], [38, 42, 8], [12, 48, 4]]) disc(g, '#8fd8f4', x, y, s); },
+  mosaic(g, r) { rect(g, '#e9dcc4', 0, 0, 64, 64); const c = ['#e2705a', '#f2b84a', '#4aa3a8', '#4a6fb8', '#f4ead6']; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const d = Math.max(Math.abs(i - 3.5), Math.abs(j - 3.5)) | 0; g.globalAlpha = 0.88 + r() * 0.12; rect(g, c[(d + (i + j) % 2 * (d === 2 ? 1 : 0)) % 5], i * 8 + 0.8, j * 8 + 0.8, 6.4, 6.4); } g.globalAlpha = 1; },
+  gilded(g, r) { PAINT.marble(g, r); g.strokeStyle = '#e8b23c'; g.lineWidth = 5; g.strokeRect(5, 5, 54, 54); poly(g, '#ffd469', [[32, 17], [47, 32], [32, 47], [17, 32]]); poly(g, '#e8b23c', [[32, 24], [40, 32], [32, 40], [24, 32]]); },
+  starlamp(g, r) { facets(g, r, '#2f3f86', 3, 0.08); bevel(g, 0.2, 4); poly(g, '#ffe58a', Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, s = i & 1 ? 9 : 23; return [32 + Math.cos(a) * s, 32 + Math.sin(a) * s]; })); disc(g, '#fffbe0', 32, 32, 6); },
+  rune_life: solid('#7dff8a'), rune_fire: solid('#ff8a3a'), rune_venom: solid('#b8f03a'), rune_frost: solid('#8fe4ff'), rune_storm: solid('#d6a8ff'),
   gel(g, r) { facets(g, r, '#8fe05a', 4, 0.07); poly(g, 'rgba(255,255,255,.5)', [[8, 24], [24, 8], [32, 8], [8, 32]]); },
 };
 for (const [k, c] of Object.entries({ red: '#f0564e', yellow: '#ffd23f', blue: '#5f8df5', purple: '#a97bea' })) PAINT['petal_' + k] = (g, r) => facets(g, r, c, 2, 0.08);

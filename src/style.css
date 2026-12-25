@@ -172,7 +172,16 @@ input[type=checkbox] { accent-color: var(--coral); width: 21px; height: 21px; ma
 .cell img { width: 100%; display: block; }
 .desc { color: var(--dim); font-size: 15px; min-height: 23px; }
 .empty { color: var(--dim); grid-column: 1 / -1; padding: 10px 0; }
-.recipes { display: grid; gap: 6px; max-height: 500px; overflow: auto; }
+.recipes { display: grid; gap: 6px; max-height: 410px; overflow: auto; }
+.recipes h4 { margin: 8px 2px 2px; font-size: 14px; font-weight: 800; color: var(--dim); }
+.recipe .lack { display: inline; color: #ffab98; }
+.recipe small span { display: inline; }
+.headline { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; margin-bottom: 8px; }
+.headline h3 { margin: 0; }
+.two .chips { gap: 5px; margin-bottom: 8px; }
+.two .chips .chipb { padding: 4px 10px; font-size: 14px; }
+.near { margin: 0 0 8px; font-size: 14px; color: #bdea9c; }
+.late { color: #ffce8a !important; }
 .recipe { display: flex; gap: 10px; align-items: center; border: 0; border-radius: 11px; background: rgba(255, 246, 230, .06); padding: 5px 12px 5px 6px; text-align: left; opacity: .55; }
 .recipe.ok { opacity: 1; background: rgba(124, 203, 82, .22); }
 .recipe.ok:hover { background: rgba(124, 203, 82, .38); }
@@ -188,6 +197,10 @@ input[type=checkbox] { accent-color: var(--coral); width: 21px; height: 21px; ma
 .plan small { color: var(--dim); }
 .plan .del { position: absolute; right: 5px; top: 5px; }
 .saveplan { grid-template-columns: auto 1fr auto; align-items: center; background: rgba(255, 209, 92, .14); border-radius: 14px; padding: 8px 16px; }
+.prizes { display: grid; gap: 7px; margin: 10px 0 16px; } .prizes .chips { gap: 6px; } .prizes .chips span { font-weight: 800; font-size: 14px; color: var(--dim); }
+.prize { display: grid; grid-template-columns: 200px 1fr 150px; gap: 14px; align-items: center; padding: 6px 14px; border-radius: 12px; background: rgba(255, 246, 230, .06); } .prize.on { background: rgba(255, 209, 92, .2); } .prize b { font-weight: 900; } .prize small { display: block; color: var(--dim); font-size: 13.5px; font-weight: 700; } .prize .btn { padding: 5px 14px 6px; font-size: 15px; } .prize .meter { width: 100%; }
+.gifts { display: flex; flex-wrap: wrap; gap: 4px 14px; } .gifts .it img { width: 30px; height: 30px; }
+.pause .title { color: var(--sun); font-weight: 900; margin: 0; }
 .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
 .log li { padding: 6px 12px; border-radius: 9px; background: rgba(255, 246, 230, .05); color: #9a8ba3; font-size: 15px; }
 .log li.on { background: rgba(124, 203, 82, .24); color: var(--cream); font-weight: 800; }
@@ -250,6 +263,7 @@ input[type=checkbox] { accent-color: var(--coral); width: 21px; height: 21px; ma
 .forge .arm { display: grid; grid-template-columns: 76px 1fr 270px; gap: 14px; align-items: center; padding: 8px 16px 10px 10px; border-radius: 14px; background: rgba(255, 246, 230, .07); }
 .forge .arm > img { width: 76px; }
 .forge b { font-size: 18px; font-weight: 900; }
+.sock { display: grid; gap: 5px; margin-top: 5px; } .sock small { color: #d9c2ff !important; } .sock .chips { gap: 5px; } .sock .chipb { display: flex; align-items: center; gap: 5px; padding: 2px 10px 2px 4px; font-size: 13.5px; } .sock .chipb img { width: 24px; } .sock .chipb:disabled { opacity: .5; cursor: default; }
 .forge small { display: block; color: var(--dim); font-size: 14px; line-height: 1.35; }
 .up { display: grid; gap: 6px; justify-items: start; }
 .up .btn { padding: 6px 16px 7px; font-size: 15px; }
@@ -309,6 +323,7 @@ input[type=checkbox] { accent-color: var(--coral); width: 21px; height: 21px; ma
 .love i { font-style: normal; color: rgba(255, 246, 230, .2); font-size: 18px; margin-right: 2px; } .love i.on { color: #ff6f8e; }
 .it { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; } .it img { width: 34px; height: 34px; } .purse { background: rgba(255, 246, 230, .08); border-radius: 12px; padding: 2px 14px 2px 6px; font-size: 18px; }
 .quest { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 209, 92, .13); } .quest > div:not(.actions) { flex: 1; display: grid; gap: 2px; } .quest img { width: 40px; } .quest small { color: var(--dim); font-size: 14px; } .quest .actions { flex: none; gap: 8px; } .quest .btn { padding: 6px 14px 7px; font-size: 15px; }
+.shop { display: grid; gap: 6px; padding: 8px 14px 10px; border-radius: 14px; background: rgba(255, 246, 230, .06); } .shop.on { background: rgba(124, 203, 82, .16); } .shop > small { color: var(--dim); font-size: 14px; line-height: 1.35; } .shop .offer { gap: 14px; } .shop .it img { width: 30px; height: 30px; }
 .quest > svg { color: #cba8ff; flex: none; }
 .btn:disabled { opacity: .5; cursor: default; }
 .deals { display: grid; gap: 5px; }

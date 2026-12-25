@@ -21,12 +21,12 @@ export const BIOMES = {
 };
 for (const k in BIOMES) BIOMES[k].key = k;
 
-const TREE_CELL = 5, REGION = 104;
+const TREE_CELL = 5, REGION = 104, CAVERN = 58; // CAVERN : côté d'une case à grande grotte
 
 export class Generator {
   /** sites : sanctuaires (voir planSites) ; dungeons : creuser aussi des donjons ; avoid : chunks où ne rien ajouter */
-  constructor(seed, { sites = [], dungeons = false, avoid = [] } = {}) {
-    this.seed = seed >>> 0; this.sites = sites; this.deep = dungeons; this.avoid = new Set(avoid); this.dens = new Map();
+  constructor(seed, { sites = [], dungeons = false, avoid = [], caverns = false } = {}) { // caverns : étages souterrains (mondes créés depuis leur arrivée)
+    this.seed = seed >>> 0; this.caverns = caverns; this.cavs = new Map(); this.sites = sites; this.deep = dungeons; this.avoid = new Set(avoid); this.dens = new Map();
     const n = (i) => new Noise((this.seed + i * 7919) >>> 0);
     this.nc = n(1); this.nh = n(2); this.nm = n(3); this.nt = n(4); this.nw = n(5); this.c1 = n(6); this.c2 = n(7); this.c3 = n(8);
     this.cols = new Map(); this.regions = new Map();
@@ -159,6 +159,7 @@ export class Generator {
     const rr = rng(hash2(this.seed ^ 0x9e37, cx, cz));
     this.ores(blocks, rr);
     this.caveDecor(blocks, cols, rr);
+    if (this.caverns) this.layers(blocks, cx, cz);
     this.plants(blocks, cols, X, Z);
 
     // Tout ce qui peut déborder d'un chunk : arbres et structures des alentours
@@ -204,6 +205,42 @@ export class Generator {
         else if (q < 0.2) { blocks[i] = V(B.crystal_small, 1); if (r() < 0.5) blocks[i - 256] = B.crystal; }
         else if (q < 0.3 && below === B.stone) blocks[i - 256] = B.moss;
       } else if (OPAQUE[above & 255] && q < 0.25) { blocks[i] = V(B.crystal_small, 0); if (r() < 0.35) blocks[i + 256] = B.crystal; }
+    }
+  }
+
+  // — Étages souterrains
+  /** Grande grotte à thème de la case (i, j), ou null : lac, forêt luisante, ou fournaise tout en bas */
+  cavern(i, j) {
+    const k = i + ',' + j; let c = this.cavs.get(k); if (c !== undefined) return c; c = null; const r = rng(hash2(this.seed ^ 0xca7e, i, j)), q = r();
+    if (q < 0.78) {
+      const kind = q < 0.27 ? 'lake' : q < 0.53 ? 'wood' : 'fire', x = i * CAVERN + 17 + (r() * (CAVERN - 34) | 0), z = j * CAVERN + 17 + (r() * (CAVERN - 34) | 0), rx = 10 + r() * 5, rz = 10 + r() * 5, ry = kind === 'fire' ? 6 : 6.5 + r() * 2.5, y = kind === 'fire' ? 10 : 17 + (r() * 7 | 0);
+      const low = Math.min(...[[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]].map(([a, b]) => this.column(x + a, z + b).h)), den = this.dungeonsNear(x, z, 60).some((d) => Math.abs(d.x - x) < d.r + 17 && Math.abs(d.z - z) < d.r + 17);
+      if (low > y + ry + 9 && !(den && kind !== 'fire')) { c = { kind, x, y, z, rx, ry, rz, floor: Math.round(y - ry * (kind === 'lake' ? 0.85 : 0.5)), level: Math.round(y - ry * 0.15), trees: [] }; if (kind === 'wood') for (let n = 0; n < 9; n++) { const a = r() * 6.283, d = Math.sqrt(r()) * 0.78; c.trees.push([Math.round(x + Math.cos(a) * d * rx), Math.round(z + Math.sin(a) * d * rz), 3 + (r() * 4 | 0), 1 + (r() * 2 | 0)]); } }
+    }
+    this.cavs.set(k, c); return c;
+  }
+  cavernsNear(x0, z0, x1, z1) { const out = []; for (let j = Math.floor((z0 - 16) / CAVERN); j <= Math.floor((z1 + 16) / CAVERN); j++) for (let i = Math.floor((x0 - 16) / CAVERN); i <= Math.floor((x1 + 16) / CAVERN); i++) { const c = this.cavern(i, j); if (c && c.x + 17 >= x0 && c.x - 17 <= x1 && c.z + 17 >= z0 && c.z - 17 <= z1) out.push(c); } return out; }
+  /** Grotte à thème qui contient ce point, ou null */
+  cavernAt(x, y, z) { return this.caverns ? this.cavernsNear(x, z, x, z).find((c) => ((x - c.x) / c.rx) ** 2 + ((y - c.y) / c.ry) ** 2 + ((z - c.z) / c.rz) ** 2 < 1.1 && y >= c.floor - 1) || null : null; }
+  layers(blocks, cx, cz) {
+    const X = cx * CS, Z = cz * CS, r = rng(hash2(this.seed ^ 0x1a7e, cx, cz)), cave = (v) => { const id = v & 255; return !id || id === B.glowshroom || id === B.crystal_small; };
+    for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) for (let y = 2; y < 5; y++) { const i = idx(x, y, z); if (cave(blocks[i])) blocks[i] = B.magma; } // le fond des grottes affleure la fournaise
+    for (let n = 0; n < 5; n++) { let x = r() * 16 | 0, y = 3 + (r() * 11 | 0), z = r() * 16 | 0; for (let k = 0; k < 4; k++) { if (x >= 0 && x < 16 && z >= 0 && z < 16 && y > 1 && blocks[idx(x, y, z)] === B.stone) blocks[idx(x, y, z)] = B.ether_ore; const d = r() * 6 | 0; if (d < 2) x += d * 2 - 1; else if (d < 4) y += (d - 2) * 2 - 1; else z += (d - 4) * 2 - 1; } }
+    for (const c of this.cavernsNear(X, Z, X + 15, Z + 15)) {
+      const x0 = Math.max(0, Math.floor(c.x - c.rx * 1.25) - X), x1 = Math.min(15, Math.ceil(c.x + c.rx * 1.25) - X), z0 = Math.max(0, Math.floor(c.z - c.rz * 1.25) - Z), z1 = Math.min(15, Math.ceil(c.z + c.rz * 1.25) - Z);
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+        const wx = X + x, wz = Z + z, h2 = ((wx - c.x) / c.rx) ** 2 + ((wz - c.z) / c.rz) ** 2, wob = this.c1.n2(wx / 7 + 31, wz / 7) * 0.16, rough = this.c2.n2(wx / 6, wz / 6 + 90);
+        for (let y = Math.max(2, c.floor - 2); y <= Math.ceil(c.y + c.ry * 1.2); y++) {
+          const i = idx(x, y, z), e = h2 + ((y - c.y) / c.ry) ** 2 + wob; if (blocks[i] === B.bedrock) continue;
+          if (e >= 1) { if (e < 1.5 && cave(blocks[i]) && c.kind === 'lake' && y <= c.level) blocks[i] = B.stone; else if (e < 1.35 && c.kind === 'fire' && blocks[i] === B.stone && rand2(this.seed ^ y, wx, wz) < 0.3) blocks[i] = y < 9 && rand2(this.seed ^ 5, wx, wz + y * 31) < 0.12 ? B.ether_ore : B.obsidian; continue; }
+          if (c.kind === 'lake') blocks[i] = y < c.floor ? B.clay : y <= c.level ? B.water : 0;
+          else if (c.kind === 'wood') blocks[i] = y > c.floor ? 0 : y < c.floor ? B.dirt : rough > -0.25 ? B.glow_moss : B.moss;
+          else blocks[i] = y > c.floor + (rough > 0.42 ? 1 : 0) ? 0 : rough > 0.12 || y < c.floor - 1 ? B.obsidian : B.magma;
+        }
+        if (h2 < 0.8 && c.kind === 'wood') { const i = idx(x, c.floor + 1, z), q = rand2(this.seed ^ 0x60, wx, wz); if (!blocks[i] && q < 0.16) blocks[i] = q < 0.1 ? B.glowshroom : V(B.crystal_small, 1); }
+      }
+      const put = (x, y, z, v) => { x -= X; z -= Z; if (x < 0 || z < 0 || x > 15 || z > 15 || y > c.y + c.ry) return; const i = idx(x, y, z); if (v === B.mush_stem ? !OPAQUE[blocks[i] & 255] : !blocks[i]) blocks[i] = v; };
+      for (const [x, z, h, w] of c.trees) { for (let k = 1; k <= h; k++) put(x, c.floor + k, z, B.mush_stem); for (let dz = -w; dz <= w; dz++) for (let dx = -w; dx <= w; dx++) { const d = Math.abs(dx) + Math.abs(dz); if (d <= w + 0.5 || w === 1) put(x + dx, c.floor + h + 1, z + dz, B.glow_shroom); if (d === w + (w > 1 ? 0 : 1)) put(x + dx, c.floor + h, z + dz, B.glow_shroom); } }
     }
   }
 

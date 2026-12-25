@@ -17,13 +17,14 @@ export class Bosses {
   constructor(game) { this.g = game; this.f = null; this.site = null; this.zones = []; this.later = []; }
   get on() { return !!this.f; }
   /** Réveille le gardien d'un sanctuaire */
-  start(site) {
-    const { g } = this, S = SHRINES[site.key], p = g.player.pos, a = Math.atan2(site.z + 0.5 - p.z, site.x + 0.5 - p.x), d = S.r * 0.5, f = g.foes.spawn(S.boss, site.x + 0.5 + Math.cos(a) * d, site.y + 1.05, site.z + 0.5 + Math.sin(a) * d, { home: [site.x + 0.5, site.z + 0.5], leash: S.r + 7, aggro: 1e9, elite: false, site: site.key });
-    Object.assign(this, { f, site, cd: 3.2, rage: false, away: 0, last: '', zones: [], later: [] }); f.cd = 2; f.stun = 1.2; g.ui.discover(f.K.name, S.name, g.foes.day, 0); g.audio.horn(); g.fx.shake = 0.9; g.fx.setFlash(f.pos.x, f.pos.y + 2, f.pos.z, 26, [1.6, 1.3, 1.9], 0.8); for (let i = 0; i < 40; i++) g.fx.sparks(f.pos.x, f.pos.y + rnd(0, f.h), f.pos.z, T(SKILLS[S.boss].tile), 1, 4, 1); return f;
+  /** awake : nombre de victoires passées contre sa forme éveillée, plus un ; 0 pour le premier combat */
+  start(site, awake = 0) {
+    const { g } = this, S = SHRINES[site.key], p = g.player.pos, a = Math.atan2(site.z + 0.5 - p.z, site.x + 0.5 - p.x), d = S.r * 0.5, f = g.foes.spawn(S.boss, site.x + 0.5 + Math.cos(a) * d, site.y + 1.05, site.z + 0.5 + Math.sin(a) * d, { home: [site.x + 0.5, site.z + 0.5], leash: S.r + 7, aggro: 1e9, elite: false, site: site.key, ...(awake ? { lvl: 3 + awake * 3 } : {}) }); this.awake = awake; if (awake) { f.title = f.K.name.split(',')[0] + ' éveillé'; f.max = f.hp = f.max * 1.3; f.awake = true; }
+    Object.assign(this, { f, site, cd: 3.2, rage: false, away: 0, last: '', zones: [], later: [] }); f.cd = 2; f.stun = 1.2; g.ui.discover(awake ? f.title : f.K.name, awake ? `Éveil ${awake}` : S.name, g.foes.day, 0); g.audio.horn(); g.fx.shake = 0.9; g.fx.setFlash(f.pos.x, f.pos.y + 2, f.pos.z, 26, [1.6, 1.3, 1.9], 0.8); for (let i = 0; i < 40; i++) g.fx.sparks(f.pos.x, f.pos.y + rnd(0, f.h), f.pos.z, T(SKILLS[S.boss].tile), 1, 4, 1); return f;
   }
   stop(quiet) { const { g } = this, f = this.f; this.f = null; this.zones.length = this.later.length = 0; for (const o of g.foes.list) if (!o.dead && (o === f || o.brood)) { o.dead = true; g.foes.free(o); } g.foes.list = g.foes.list.filter((o) => !o.dead); if (!quiet) g.ui.toast('Le gardien se rendort. Revenez à l’autel pour le défier'); }
   /** Appelé par Foes.kill quand un gardien tombe */
-  fell(f) { if (f !== this.f) return; const key = this.site.key; this.stop(true); this.g.quest.win(key); }
+  fell(f) { if (f !== this.f) return; const key = this.site.key, { awake } = this; this.stop(true); if (awake) this.g.quest.rewin(key, f); else this.g.quest.win(key); }
 
   // — Avertissements : un cercle au sol, puis le coup
   zone(o) { this.zones.push({ r: 1.7, t: 1, dmg: 4, max: 1, ...o, max: o.t ?? 1 }); }
@@ -58,9 +59,9 @@ export class Bosses {
     this.zones = this.zones.filter((q) => { q.t -= dt; if (q.t <= 0) { if (!q.mute) this.burst(q); return false; } const k = 1 - q.t / q.max; for (let i = 0; i < 3; i++) { const a = Math.random() * TAU; g.fx.spawn({ x: q.x + Math.cos(a) * q.r, y: q.y + 0.06, z: q.z + Math.sin(a) * q.r, vy: 0.5 + k * 1.5, tile, glow: 1, g: 0, drag: 1, life: 0.35, size: 0.09 + k * 0.05, hit: false }); g.fx.spawn({ x: q.x + Math.cos(a * 3) * q.r * k, y: q.y + 0.05, z: q.z + Math.sin(a * 3) * q.r * k, tile, glow: 0.8, g: 0, life: 0.2, size: 0.07, hit: false }); } return true; });
     const f = this.f; if (!f) return; if (!g.foes.list.includes(f)) { this.stop(); return; }
     const s = this.site, S = SHRINES[s.key], d = Math.hypot(g.player.pos.x - s.x, g.player.pos.z - s.z); this.away = d > S.r + 13 ? this.away + dt : 0; if (this.away > 5 || !g.combat.alive) { this.stop(); return; } if (!g.combat.target) { g.combat.target = f; } if (g.combat.target === f) g.combat.seen = 1; f.aggro = 1e9;
-    if (!this.rage && f.hp < f.max * 0.5) { this.rage = f.rage = true; this.cd = 0.8; f.body.restore(); f.stun = 0.9; for (let i = 0; i < 50; i++) { const a = Math.random() * TAU, r = f.hw + 1.4; g.fx.spawn({ x: f.pos.x + Math.cos(a) * r, y: f.pos.y + rnd(0, f.h), z: f.pos.z + Math.sin(a) * r, vx: -Math.cos(a) * 3.2, vz: -Math.sin(a) * 3.2, tile, glow: 0.8, g: 0, life: 0.5, size: 0.14, hit: false }); } g.ui.toast(`${f.K.name} se reforme, et enrage`, 'warn'); g.audio.horn(); g.fx.shake = 1; g.fx.setFlash(f.pos.x, f.pos.y + 2, f.pos.z, 24, [2, 0.8, 0.7], 0.6); }
+    if (!this.rage && f.hp < f.max * (this.awake ? 0.7 : 0.5)) { this.rage = f.rage = true; this.cd = 0.8; f.body.restore(); f.stun = 0.9; for (let i = 0; i < 50; i++) { const a = Math.random() * TAU, r = f.hw + 1.4; g.fx.spawn({ x: f.pos.x + Math.cos(a) * r, y: f.pos.y + rnd(0, f.h), z: f.pos.z + Math.sin(a) * r, vx: -Math.cos(a) * 3.2, vz: -Math.sin(a) * 3.2, tile, glow: 0.8, g: 0, life: 0.5, size: 0.14, hit: false }); } g.ui.toast(`${f.K.name} se reforme, et enrage`, 'warn'); g.audio.horn(); g.fx.shake = 1; g.fx.setFlash(f.pos.x, f.pos.y + 2, f.pos.z, 24, [2, 0.8, 0.7], 0.6); }
     if (f.gore) { const p = g.player.pos, q = Math.hypot(p.x - f.pos.x, p.z - f.pos.z); if (q < f.hw + 0.9 && Math.abs(p.y - f.pos.y) < 2) { f.gore = false; g.combat.hurt(8 * this.pow, f.pos, `Percuté par ${f.K.name}`, 14); } if (f.bump || f.rush <= 0) { f.gore = f.ram = false; if (f.bump) { f.rush = 0; f.stun = 2.2; g.fx.shake = 1; g.audio.stomp(f.pos.x, f.pos.y, f.pos.z); g.ui.toast('Il est assommé : frappez !'); } } }
-    if (f.stun > 0 || f.phase !== 'up' || f.rush > 0 || (this.cd -= dt * (this.rage ? 1.5 : 1)) > 0) return;
+    if (f.stun > 0 || f.phase !== 'up' || f.rush > 0 || (this.cd -= dt * (this.rage ? 1.5 : 1) * (this.awake ? 1.3 : 1)) > 0) return;
     const l = SKILLS[f.kind].list.filter((k) => k !== this.last || SKILLS[f.kind].list.length < 2), k = l[(Math.random() * l.length) | 0]; this.last = k; this.cd = rnd(4.2, 6.2); f.wind = 0; this[k](f);
   }
 }

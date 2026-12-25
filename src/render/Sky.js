@@ -15,6 +15,7 @@ const KEYS = [
   [1, '#338bea', '#b9e4fb', '#fff6e2', 3.3, '#d6eaff', '#b3a285', 2.05],
 ].map(([e, ...r]) => [e, ...r.map((v) => (typeof v === 'string' ? hex(v) : v))]);
 const mix = (a, b, t) => (typeof a === 'number' ? lerp(a, b, t) : a.map((v, i) => lerp(v, b[i], t)));
+const MIST = new THREE.Color().setRGB(0.34, 0.16, 0.19, THREE.SRGBColorSpace);
 
 const CELL = 7, N = 80, PERIOD = CELL * N, ALT = 126;
 
@@ -132,6 +133,7 @@ export class Sky {
     const fog = this.scene.fog;
     if (under) { fog.color.setRGB(0.08 * (0.3 + day), 0.36 * (0.3 + day * 0.8), 0.5 * (0.35 + day * 0.7), THREE.SRGBColorSpace); fog.near = 2; fog.far = 34; } else {
       const m = 1 - w.fog * 0.45; fog.color.setRGB(...hor, THREE.SRGBColorSpace); fog.near = viewDist * 0.5 * m; fog.far = viewDist * m;
+      if (this.mist > 0.01) { const q = this.mist; fog.near = lerp(fog.near, 2, q); fog.far = lerp(fog.far, 23, q); fog.color.lerp(MIST, q * 0.75); } // nuit de brume
     }
     U.uFogK.value.set(fog.near, fog.far, under ? 1 : 0, 0); U.uFogCol.value.copy(fog.color);
     this.cu.sun.value.copy(this.sun.color).multiplyScalar(di * 0.24 * (1 - grey * 0.35)); this.cu.amb.value.setRGB(...mix(mix(top, hor, 0.55), gc, grey * 0.5), THREE.SRGBColorSpace).multiplyScalar(0.5 + 0.35 * day).addScalar(0.008); this.cu.far.value = Math.max(300, viewDist * 2.4);

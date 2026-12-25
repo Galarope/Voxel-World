@@ -1,6 +1,7 @@
 // Le joueur en mode Aventure : armes, attaques spéciales, flèches, vie, armure, mort et améliorations.
 import { raycast, rayBox, aabb } from '../player/physics.js';
 import { B, BLOCKS, T, matOf } from '../world/blocks.js';
+import { RUNES, apply, runeCost } from '../combat/runes.js';
 import { ARMOR, COSTS, DIG_COSTS, HEAL, PICK_COSTS, TIER_DMG, WEAPONS } from '../combat/weapons.js';
 
 const HURT = [0.6, 1, 1.4]; // réglage « Ennemis »
@@ -11,7 +12,7 @@ const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l
 
 export class Combat {
   constructor(game) {
-    this.g = game; this.max = 20; this.hp = 20; this.lv = { sword: 0, hammer: 0, bow: 0, pick: 0 }; this.armor = 0; this.sel = 0; this.cd = 0; this.draw = 0; this.spec = [0, 0, 0]; this.safe = 0; this.calm = 99; this.pending = this.combo = null; this.rays = []; this.flip = 1; this.kit = false; this.grave = null; this.target = null; this.seen = 0;
+    this.g = game; this.max = 20; this.hp = 20; this.lv = { sword: 0, hammer: 0, bow: 0, pick: 0 }; this.armor = 0; this.runes = {}; this.sel = 0; this.cd = 0; this.draw = 0; this.spec = [0, 0, 0]; this.safe = 0; this.calm = 99; this.pending = this.combo = null; this.rays = []; this.flip = 1; this.kit = false; this.grave = null; this.target = null; this.seen = 0;
     this.shots = []; this.stuck = []; this.tile = { bolt: T('crystal'), core: T('c_white'), shaft: T('planks_oak'), tip: T('metal'), tail: T('c_white'), hot: T('torch_fire'), rock: T('stone'), red: T('c_red'), pink: T('essence') };
   }
   get on() { return this.g.mode === 'adventure'; }
@@ -56,15 +57,16 @@ export class Combat {
   swing() { const W = this.weapon; this.cd = W.cd; this.flip = -this.flip; this.pending = { t: W.wind, W, i: this.sel, flip: this.flip }; this.g.hand.attack(W.key, W.cd, this.flip, W.wind); this.g.audio.whoosh(W.key === 'hammer' ? 0.55 : 1.15); this.g.tools.mine = 0; this.g.ui.mining(0); }
   land({ W, i, flip }) {
     const { g } = this, { d, r, u } = this.axes(), first = this.front(W.reach + 0.3, 0.6); if (!first) return this.clink(); const side = W.key === 'sword' ? r.map((q, k) => q * 0.85 * flip - u[k] * 0.52) : [0, -1, 0], S = W.key === 'sword' ? side : r, N = norm(cross(S, d)), e = g.player.eye, o = [e.x, e.y, e.z];
-    const strike = (h, k) => { const res = g.foes.hit(h.f, { dmg: this.power(i) * k, type: W.key, point: h.point, dir: d, side, axes: W.bite(d, S, N), knock: W.knock * k, stun: W.stun, part: h.part, core: h.core }); this.feedback(h.f, res); return res; }; const res = strike(first, 1); g.audio.impact(W.key, res.crit); g.freeze = res.crit || W.key === 'hammer' ? 0.07 : 0.03; if (W.key === 'hammer') g.fx.shake = Math.max(g.fx.shake, 0.35);
+    const strike = (h, k) => { const res = g.foes.hit(h.f, { dmg: this.power(i) * k, type: W.key, point: h.point, dir: d, side, axes: W.bite(d, S, N), knock: W.knock * k, stun: W.stun, part: h.part, core: h.core }); this.feedback(h.f, res, W.key); return res; }; const res = strike(first, 1); g.audio.impact(W.key, res.crit); g.freeze = res.crit || W.key === 'hammer' ? 0.07 : 0.03; if (W.key === 'hammer') g.fx.shake = Math.max(g.fx.shake, 0.35);
     let n = 1; for (const f of g.foes.near(e.x, e.y - 0.6, e.z, W.reach)) { if (f === first.f || n >= W.max) continue; const v = [f.pos.x - e.x, f.pos.z - e.z], l = Math.hypot(...v) || 1, q = Math.acos(Math.max(-1, Math.min(1, (v[0] * d[0] + v[1] * d[2]) / l / (Math.hypot(d[0], d[2]) || 1)))); if (q > W.arc) continue; const h = f.body.closest(o, norm([v[0], f.pos.y + f.h * 0.6 - e.y, v[1]]), W.reach + 0.4, 0.6); if (h && g.foes.sightline(o, h.point)) { n++; strike({ ...h, f }, 0.75); } }
     if (W.splash) for (const f of g.foes.near(...first.point, W.splash)) if (f !== first.f) this.strikeAll(f, first.point, 0.5, 'hammer', W);
   }
   /** Une arme sur un bloc : ça tinte, rien ne casse */
   clink() { const { g } = this, h = g.tools.hit; if (!h || h.t > 3.4) return; g.audio.hit(matOf(h.v).snd); for (let i = 0; i < 4; i++) g.fx.chip(h.point, h.n, h.v); g.tools.hint(`Les armes ne cassent pas les blocs : prenez la pioche, touche ${g.tools.pickKey}`); }
   /** Coup venu d'un point (éclaboussure, onde, explosion) */
-  strikeAll(f, c, k, type, W, base = this.power(1)) { const p = [Math.max(f.pos.x - f.hw, Math.min(f.pos.x + f.hw, c[0])), Math.max(f.pos.y + 0.1, Math.min(f.pos.y + f.h, c[1])), Math.max(f.pos.z - f.hw, Math.min(f.pos.z + f.hw, c[2]))], dir = norm([f.pos.x - c[0], 0.15, f.pos.z - c[2]]), res = this.g.foes.hit(f, { dmg: base * k, type, point: p, dir, axes: [[[1, 0, 0], 0.4], [[0, 1, 0], 0.4], [[0, 0, 1], 0.4]], knock: W?.knock ?? 9, stun: W?.stun }); this.feedback(f, res); return res; }
-  feedback(f, res) { if (!res.d) return; f.grudge = 5; this.target = f; this.seen = 4; this.g.ui.adv.mark(res); }
+  strikeAll(f, c, k, type, W, base = this.power(1)) { const p = [Math.max(f.pos.x - f.hw, Math.min(f.pos.x + f.hw, c[0])), Math.max(f.pos.y + 0.1, Math.min(f.pos.y + f.h, c[1])), Math.max(f.pos.z - f.hw, Math.min(f.pos.z + f.hw, c[2]))], dir = norm([f.pos.x - c[0], 0.15, f.pos.z - c[2]]), res = this.g.foes.hit(f, { dmg: base * k, type, point: p, dir, axes: [[[1, 0, 0], 0.4], [[0, 1, 0], 0.4], [[0, 0, 1], 0.4]], knock: W?.knock ?? 9, stun: W?.stun }); this.feedback(f, res, type === 'hammer' ? 'hammer' : null); return res; }
+  /** Après chaque coup du joueur ; w : l'arme, si sa rune doit agir */
+  feedback(f, res, w) { if (!res.d) return; if (w && this.runes[w]) apply(this.g, f, res.d, this.runes[w]); f.grudge = 5; this.target = f; this.seen = 4; this.g.ui.adv.mark(res); }
   special() {
     const { g } = this, i = this.sel, W = this.weapon; if (this.spec[i] > 0) return g.ui.toast(`${W.special} : encore ${Math.ceil(this.spec[i])} s`);
     if (W.key === 'bow') { if (!g.inv.take(B.arrow, 1)) return g.ui.toast('Il faut une flèche', 'warn'); this.draw = 0; this.loose(1, true); } else {
@@ -75,7 +77,7 @@ export class Combat {
   stab({ n }) {
     const { g } = this, W = WEAPONS[0], { d, r, u } = this.axes(), e = g.player.eye, p = g.player, o = [e.x, e.y, e.z], last = n === 2, reach = last ? 4 : 3.3, wall = g.tools.hit?.t ?? Infinity; let hit = 0, crit = false;
     if (p.onGround && !p.crouch) { const k = last ? 6 : 2.5; p.vel.x += d[0] * k; p.vel.z += d[2] * k; } g.audio.whoosh(last ? 0.8 : 1.3 + n * 0.2); this.rays.push({ a: o.map((q, i) => q + d[i] * 1.3 + r[i] * [0.16, -0.12, 0.04][n] - u[i] * [0.16, 0.1, 0.12][n]), u: d, n: Math.max(0.5, Math.min(reach, wall) - 1.3), w: last ? 0.1 : 0.065, t: 0, life: last ? 0.22 : 0.16 });
-    for (const f of g.foes.near(...o, reach + 0.6)) { const h = f.body.raycast(o, d, reach) || f.body.closest(o, d, reach, last ? 0.7 : 0.6); if (!h || h.t > wall + 0.35 || !g.foes.sightline(o, h.point)) continue; const res = g.foes.hit(f, { dmg: this.power(0) * STAB[n] * (hit ? 0.75 : 1), type: 'sword', point: h.point, dir: d, side: [0, 0, 0], axes: W.stab(d, r, u), knock: last ? 10 : 1, stun: last ? 0.5 : 0.3, part: h.part, core: h.core }); this.feedback(f, res); hit++; crit ||= res.crit; g.fx.sparks(...h.point, this.tile.core, last ? 8 : 4, 2.4, 0.3); }
+    for (const f of g.foes.near(...o, reach + 0.6)) { const h = f.body.raycast(o, d, reach) || f.body.closest(o, d, reach, last ? 0.7 : 0.6); if (!h || h.t > wall + 0.35 || !g.foes.sightline(o, h.point)) continue; const res = g.foes.hit(f, { dmg: this.power(0) * STAB[n] * (hit ? 0.75 : 1), type: 'sword', point: h.point, dir: d, side: [0, 0, 0], axes: W.stab(d, r, u), knock: last ? 10 : 1, stun: last ? 0.5 : 0.3, part: h.part, core: h.core }); this.feedback(f, res, 'sword'); hit++; crit ||= res.crit; g.fx.sparks(...h.point, this.tile.core, last ? 8 : 4, 2.4, 0.3); }
     if (hit) { g.audio.impact('sword', crit || last); g.freeze = last ? 0.07 : 0.03; g.fx.shake = Math.max(g.fx.shake, last ? 0.35 : 0.12); }
   }
   /** Le sol le plus proche de la hauteur y ; null au milieu d'un mur ou au-dessus du vide */
@@ -88,6 +90,8 @@ export class Combat {
     for (let k = 0; k < 22; k++) { const a = k / 22 * 6.283, s = k & 1; g.fx.spawn({ x: x + Math.cos(a) * 0.3, y: y + 0.15, z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * (s ? 6.5 : 4), vy: s ? 1.2 : 3 + Math.random() * 3, vz: Math.sin(a) * (s ? 6.5 : 4), tile: s ? this.tile.bolt : BLOCKS[under].tiles[0], glow: s ? 1.2 : 0, g: s ? 2 : 15, drag: 2.4, life: s ? 0.4 : 0.7, size: s ? 0.09 : 0.14, hit: !s }); }
     for (const f of g.foes.list.slice()) if (!f.dead && Math.hypot(f.pos.x - x, f.pos.z - z) < WIDE + f.hw && f.pos.y < y + h && f.pos.y + f.h > y - 1) { this.strikeAll(f, [x, f.pos.y + f.h * 0.75, z], BOLT, 'hammer', { knock: 4, stun: 1.2 }); if (!f.dead) f.vel.y = Math.max(f.vel.y, 3.5 / Math.sqrt(f.K.mass)); }
   }
+  /** Arc de foudre entre deux points */
+  arc(a, b) { const v = b.map((q, i) => q - a[i]), l = Math.hypot(...v) || 1; this.rays.push({ a, u: v.map((q) => q / l), n: l, w: 0.09, t: 0, life: 0.2 }); }
   /** Traits de lumière : sillage des estocs et colonnes d'éclair, redessinés brisés à chaque instant */
   glare(dt) {
     const { batch } = this.g.fx, { core, bolt } = this.tile, seg = (a, b, w, t) => { const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...v) || 1; batch.add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, w, l + w * 0.5, Math.atan2(-v[1], v[2]), Math.asin(Math.max(-1, Math.min(1, v[0] / l))), 0, t, t, t, 1, 1, 1); };
@@ -106,8 +110,8 @@ export class Combat {
     const { g } = this, w = g.world, me = g.player; let n = 0;
     for (const s of this.shots) {
       s.t += dt; s.v[1] -= s.g * dt; const L = Math.hypot(...s.v), d = s.v.map((q) => q / L), len = L * dt, o = [s.x, s.y, s.z], wall = raycast(w, o, d, len, true); let max = wall ? wall.t : len, done = !!wall || s.t > 8 || s.y < -5;
-      if (s.foe || s.trap) { const a = aabb(me), r = this.alive && rayBox(o, d, a.map((q, i) => q + (i < 3 ? -0.05 : 0.05))); if (r && r[0] <= max) { this.hurt(s.dmg, { x: s.x - d[0], z: s.z - d[2] }, s.label, s.rock ? 9 : 3); done = true; if (s.rock) this.crash(s); if (s.ball) g.fx.burst(s.x - 0.5, s.y - 0.5, s.z - 0.5, s.ball, 8); continue; } } if (!s.foe) {
-        const h = g.foes.pick(o, d, max); if (h) { const f = h.f; if (s.hot) { this.burst(h.point); continue; } const { r, u } = this.frame(d), res = g.foes.hit(f, { dmg: s.dmg, type: 'bow', point: h.point, dir: d, axes: WEAPONS[2].bite(d, r, u), knock: s.full ? 4.5 : 2.5, part: h.part, core: h.core }); if (!s.turret && !s.trap) { this.feedback(f, res); g.audio.impact('bow', res.crit); f.arrows++; } if (!res.dead) g.foes.stick(f, h.part, h.point, d); continue; }
+      if (s.foe || s.trap) { const a = aabb(me), r = this.alive && rayBox(o, d, a.map((q, i) => q + (i < 3 ? -0.05 : 0.05))); if (r && r[0] <= max) { this.hurt(s.dmg, { x: s.x - d[0], z: s.z - d[2] }, s.label, s.rock ? 9 : 3); done = true; if (s.rock) this.crash(s); if (s.ball) g.fx.burst(s.x - 0.5, s.y - 0.5, s.z - 0.5, s.ball, 8); continue; } } if (s.foe && !s.trap && !s.raid) { const v = g.village.list.find((v) => { if (!v.obj.visible || v.sleep || v.who.ko) return false; const q = rayBox(o, d, [v.pos.x - 0.35, v.pos.y, v.pos.z - 0.35, v.pos.x + 0.35, v.pos.y + 1.8, v.pos.z + 0.35]); return q && q[0] <= max; }); if (v) { g.village.hurt(v, s.dmg * 0.7, { pos: { x: s.x - d[0], z: s.z - d[2] } }); if (s.rock) this.crash(s); continue; } } if (!s.foe) {
+        const h = g.foes.pick(o, d, max); if (h) { const f = h.f; if (s.hot) { this.burst(h.point); continue; } const { r, u } = this.frame(d), res = g.foes.hit(f, { dmg: s.dmg, type: 'bow', point: h.point, dir: d, axes: WEAPONS[2].bite(d, r, u), knock: s.full ? 4.5 : 2.5, part: h.part, core: h.core }); if (!s.turret && !s.trap) { this.feedback(f, res, 'bow'); g.audio.impact('bow', res.crit); f.arrows++; } if (!res.dead) g.foes.stick(f, h.part, h.point, d); continue; }
       }
       if (done) { if (wall) { const p = [wall.point.x, wall.point.y, wall.point.z]; if (s.raid) { if ((wall.v & 255) === B.hearth) g.base.hurt(s.dmg * 0.8); else g.siege.chip(wall.x, wall.y, wall.z, s.rock && !s.small ? 5 : s.rock ? 1.2 : 0.3); } if (s.rock) { s.x = p[0]; s.y = p[1]; s.z = p[2]; this.crash(s); } else if (s.ball) g.fx.burst(p[0] - 0.5, p[1] - 0.5, p[2] - 0.5, s.ball, 8); else if (s.hot) this.burst(p); else { g.audio.thunk(...p); g.fx.chip(wall.point, wall.n, wall.v); if (this.stuck.push({ p: p.map((q, i) => q - d[i] * 0.22), d, t: 0, own: !s.foe && !s.turret && !s.trap }) > 70) this.stuck.shift(); } } continue; }
       s.x += d[0] * len; s.y += d[1] * len; s.z += d[2] * len; this.shots[n++] = s; if (s.rock) { const l = g.fx.light(s.x, s.y, s.z); g.fx.big.addVoxel(s.small ? B.cobble : B.slate, s.x, s.y, s.z, s.small ? 0.3 : 0.75, l[0], l[1], 0, 1, s.t * 5, s.t * 4); } else if (s.ball) { const l = g.fx.light(s.x, s.y, s.z); g.fx.big.addVoxel(s.ball, s.x, s.y, s.z, 0.38, l[0], l[1], 0.45, 1, s.t * 6, s.t * 8); } else this.drawArrow([s.x, s.y, s.z], d, s.hot); if (s.hot && Math.random() < 0.8) g.fx.sparks(s.x, s.y, s.z, this.tile.hot, 1, 0.6, 0.4);
@@ -122,7 +126,10 @@ export class Combat {
   // — Améliorations
   tier(k) { return k === 'armor' ? this.armor : this.lv[k]; }
   cost(k) { const t = this.tier(k) + 1; return t > 3 ? null : (k === 'armor' ? ARMOR.costs : k !== 'pick' ? COSTS : this.on ? DIG_COSTS : PICK_COSTS)[t].map(([b, n]) => [B[b], n]); }
-  upgrade(k) { const c = this.cost(k), { inv } = this.g; if (!c || c.some(([id, n]) => inv.count(id) < n)) return false; for (const [id, n] of c) inv.take(id, n); if (k === 'armor') this.armor++; else this.lv[k]++; inv.onChange(); this.g.audio.forge(); return true; }
+  upgrade(k) { const c = this.cost(k), { inv, storage } = this.g; if (!c || !storage.spend(c)) return false; if (k === 'armor') this.armor++; else this.lv[k]++; inv.onChange(); this.g.audio.forge(); return true; }
+
+  /** Sertit une rune ; celle qu'elle remplace revient dans le sac */
+  socket(w, r) { const { g } = this, cur = this.runes[w], c = runeCost(cur, r)?.map(([k, n]) => [B[k], n]); if (!RUNES[r] || !c || !g.storage.spend(c)) return false; if (cur && cur.k !== r) g.inv.give(B['rune_' + cur.k], cur.n); this.runes[w] = { k: r, n: cur?.k === r ? cur.n + 1 : 1 }; g.inv.onChange(); g.audio.forge(); return true; }
 
   update(dt) {
     const { g } = this; if (!this.on) { this.draw = 0; this.target = this.combo = null; this.rays.length = 0; if (this.shots.length || this.stuck.length) this.fly(dt); return; }
@@ -134,6 +141,6 @@ export class Combat {
     const T = this.target; if (T && (T.dead || !g.foes.list.includes(T))) this.seen = T.hp > 0 ? 0 : Math.min(this.seen, 0.5); // tué : sa barre se vide puis s'efface ; disparu : elle s'efface aussitôt
     if ((this.seen -= dt) <= 0) this.target = null; if (this.alive) { const e = g.player.eye, h = g.foes.pick([e.x, e.y, e.z], g.player.forward, Math.min(26, (g.tools.hit?.t ?? 26))); if (h) { this.target = h.f; this.seen = Math.max(this.seen, 0.6); } this.aim = !!h; }
   }
-  serialize() { return { hp: this.hp, lv: this.lv, armor: this.armor, sel: this.sel, kit: this.kit, guided: this.guided, grave: this.grave }; }
-  deserialize(d) { if (!d) return; this.hp = d.hp ?? 20; Object.assign(this.lv, d.lv); this.armor = d.armor | 0; this.sel = d.sel | 0; this.kit = !!d.kit; this.guided = !!d.guided; this.grave = d.grave || null; }
+  serialize() { return { hp: this.hp, lv: this.lv, armor: this.armor, runes: this.runes, sel: this.sel, kit: this.kit, guided: this.guided, grave: this.grave }; }
+  deserialize(d) { if (!d) return; this.hp = d.hp ?? 20; Object.assign(this.lv, d.lv); this.armor = d.armor | 0; for (const w of WEAPONS) { const r = d.runes?.[w.key]; if (RUNES[r?.k] && r.n >= 1 && r.n <= 3) this.runes[w.key] = { k: r.k, n: r.n | 0 }; } this.sel = d.sel | 0; this.kit = !!d.kit; this.guided = !!d.guided; this.grave = d.grave || null; }
 }

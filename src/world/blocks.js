@@ -174,6 +174,17 @@ trip(144, 'fish_grilled', 'Poisson grillé', 'fish', 'Rend 7 points de vie et fa
 trip(146, 'salad', 'Salade du jardin', 'planks_birch', 'Rend 5 points de vie et fait courir plus vite', { eat: 5, buff: ['speed', 240] }); trip(147, 'omelette', 'Omelette', 'egg', 'Rend 7 points de vie et fait sauter plus haut', { eat: 7, buff: ['jump', 240] });
 trip(148, 'stew', 'Ragoût du voyageur', 'cobble', 'Rend 14 points de vie ; course, force et pioche, longtemps', { eat: 14, buff: ['speed', 420, 'force', 420, 'dig', 420] }); trip(149, 'scroll', 'Carte au trésor', 'c_white', 'Clic droit : révèle un lieu encore inconnu sur la carte');
 
+// — Profondeurs, runes des gardiens éveillés, récompenses du carnet
+def(150, 'magma', 'Roche en fusion', 'magma', { hard: 1.6, light: 13, cat: 'nature', tip: 'Brûle qui marche dessus' });
+def(151, 'ether_ore', 'Minerai d’éther', 'ether_ore', { hard: 2.2, light: 4, tip: 'Tout au fond du monde — renforce les runes à la forge' });
+def(152, 'ether', 'Bloc d’éther', 'ether', { snd: 'glass', hard: 1.2, light: 14, cat: 'build' });
+def(153, 'glow_moss', 'Mousse luisante', 'glow_moss', { snd: 'grass', hard: 0.4, light: 5 });
+def(154, 'glow_shroom', 'Chapeau luisant', 'glow_shroom', { snd: 'leaves', hard: 0.2, light: 11 });
+def(155, 'mosaic', 'Mosaïque', 'mosaic', { hard: 0.9, cat: 'build' });
+def(156, 'gilded', 'Marbre doré', 'gilded', { hard: 0.9, cat: 'build' });
+def(157, 'starlamp', 'Lampe étoilée', 'starlamp', { snd: 'glass', hard: 0.3, light: 15, cat: 'build' });
+for (const [i, k, n] of [[158, 'life', 'vie'], [159, 'fire', 'feu'], [160, 'venom', 'venin'], [161, 'frost', 'givre'], [162, 'storm', 'foudre']]) item(i, 'rune_' + k, 'Rune de ' + n, 'rune_' + k, 'Se sertit sur une arme, à la forge');
+
 // — Bloc subdivisé en mini-voxels (voir micro.js)
 def(110, 'micro', 'Mini-voxels', 'stone', { shape: 'micro', cat: null });
 export const microMain = [], microEmit = []; // matériau dominant et lumière de chaque motif, remplis par micro.js
@@ -217,7 +228,7 @@ export function faceTile(v, face) {
 }
 
 // Textures émissives (0-255) et ondulantes
-const EM = { torch_fire: 255, lamp: 235, crystal: 120, slamp_on: 245, cable_on: 190, glow_cap: 190, clock_on: 150, stop_on: 200, inv_front_on: 200, fan_on: 90, mech_led: 255, sensor_on: 160, essence: 220, foe_core: 255, rune: 170 };
+const EM = { torch_fire: 255, lamp: 235, crystal: 120, slamp_on: 245, cable_on: 190, glow_cap: 190, clock_on: 150, stop_on: 200, inv_front_on: 200, fan_on: 90, mech_led: 255, sensor_on: 160, essence: 220, foe_core: 255, rune: 170, magma: 120, ether_ore: 60, ether: 190, glow_moss: 60, glow_shroom: 85, starlamp: 235, rune_life: 200, rune_fire: 220, rune_venom: 200, rune_frost: 200, rune_storm: 220 };
 export const TILE_EMISSIVE = new Uint8Array(256);
 export const TILE_SWAY = new Uint8Array(256);
 export function finalizeTiles() { // appelé après que models.js a déclaré ses textures

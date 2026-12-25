@@ -42,7 +42,7 @@ export class Grass {
   }
   onBlock(x, y, z) { const p = this.g.camera.position; if (this.mesh && Math.abs(x - p.x) < 31 && Math.abs(z - p.z) < 31) { this.column(x, z); this.tex.needsUpdate = true; } }
   update() {
-    const { g } = this, q = g.settings.quality; if (q !== this.q) { this.build(q); this.fresh = true; } if (!this.mesh) return; const p = g.camera.position, X = Math.floor(p.x) - 32, Z = Math.floor(p.z) - 32; this.u.uC.value.copy(p); this.mesh.visible = !(uniforms.uFogK.value.z > 0.5);
+    const { g } = this, q = g.quality; if (q !== this.q) { this.build(q); this.fresh = true; } if (!this.mesh) return; const p = g.camera.position, X = Math.floor(p.x) - 32, Z = Math.floor(p.z) - 32; this.u.uC.value.copy(p); this.mesh.visible = !(uniforms.uFogK.value.z > 0.5);
     const far = !this.last || Math.hypot(p.x - this.last[0], p.z - this.last[1], p.y - this.last[2]) > 12, n = this.fresh || far ? N : 6; this.fresh = false; this.last = [p.x, p.z, p.y]; for (let k = 0; k < n; k++) { const z = Z + this.row; for (let x = X; x < X + N; x++) this.column(x, z); this.row = (this.row + 1) % N; } this.tex.needsUpdate = true;
     const near = [g.player, ...g.animals.list, ...g.foes.list].filter((e) => Math.abs(e.pos.x - p.x) + Math.abs(e.pos.z - p.z) < 26).sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p)); for (let i = 0; i < 8; i++) { const e = near[i], v = this.u.uPush.value[i]; if (e && !(e === g.player && (e.flying || g.state === 'menu'))) v.set(e.pos.x, e.pos.y, e.pos.z, e.hw + 0.42); else v.set(0, -99, 0, 1); }
   }

@@ -27,7 +27,7 @@ export class Ambience {
       if (f.night) { const g2 = Math.max(0, Math.sin(f.t * 2 + f.s)); fx.batch.add(f.x, f.y, f.z, 0.07, 0.07, 0.07, 0, 0, 0, this.tiles.glow, this.tiles.glow, this.tiles.glow, 1, 1, g2 * 1.2); } else { const l = fx.light(f.x, f.y, f.z), fl = Math.sin(f.t * 22 + f.s) * 1.1; for (const s of [-1, 1]) fx.batch.add(f.x - Math.sin(f.a) * 0.06 * s, f.y + Math.abs(fl) * 0.04, f.z + Math.cos(f.a) * 0.06 * s, 0.1, 0.015, 0.12, Math.cos(f.a) * fl * s, 0, -Math.sin(f.a) * fl * s, f.c, f.c, f.c, l[0], l[1], 0.05); }
       return true;
     });
-    if (g.settings.quality) { this.flock(dt, p, fx); this.school(dt, p, w, fx); }
+    if (g.quality) { this.flock(dt, p, fx); this.school(dt, p, w, fx); }
   }
   /** Vols d'oiseaux : ils tournent, planent, et filent quand la nuit ou l'orage arrive */
   flock(dt, p, fx) {

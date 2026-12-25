@@ -85,12 +85,35 @@ export class Audio {
       this.chirp = 1.5 + Math.random() * 5; const quiet = (g.weather?.wet || 0) > 0.4 || sky < 0.6 || g.sky.blood > 0.3;
       if (!quiet && g.sky.night > 0.6) { this.chirp = 0.6 + Math.random(); const o = this.out(undefined, 0, 0, 0.022 + Math.random() * 0.02), f = 4100 + Math.random() * 500; for (let i = 0; i < 4; i++) this.tone(o, f, 0.035, 0.6, { at: i * 0.055 }); } else if (!quiet && g.sky.day > 0.4 && g.biome !== 'desert') { const o = this.out(undefined, 0, 0, 0.035 + Math.random() * 0.04), f = 2100 + Math.random() * 1500, n = 2 + (Math.random() * 4 | 0); for (let i = 0; i < n; i++) this.tone(o, f * (1 + Math.random() * 0.25), 0.09, 0.6, { to: f * (0.8 + Math.random() * 0.6), at: i * 0.12, a: 0.02 }); } else if (sky < 0.2 && p.pos.y < 40 && Math.random() < 0.5) { const o = this.out(undefined, 0, 0, 0.1); o.connect(this.rev); this.tone(o, 900 + Math.random() * 500, 0.12, 0.5, { to: 1500 }); }
     }
-    if (t > this.next - 0.3 && this.s.music > 0) this.phrase(g.sky?.night > 0.5);
+    if ((this.moodT = (this.moodT || 0) - dt) <= 0) { this.moodT = 0.4; const m = this.moodOf(g), hot = (k) => k === 'boss' || k === 'red'; if (m !== this.mood) { if (this.mood && (hot(m) || hot(this.mood))) { this.cur?.gain.setTargetAtTime(0, t, 0.35); this.next = t + (hot(m) ? 0.2 : 2.5); this.bar = 0; } this.mood = m; } } // un combat n'attend pas la fin de la phrase
+    if (t > this.next - 0.3 && this.s.music > 0) { if (this.mood === 'boss' || this.mood === 'red') this.battle(this.mood === 'boss', g.bosses?.rage); else if (this.mood === 'den' || this.mood === 'deep') this.dread(this.mood === 'den'); else this.phrase(this.mood === 'night'); }
+  }
+  /** Le thème qui convient au moment : gardien, nuit rouge, donjon, profondeurs, nuit ou jour */
+  moodOf(g) {
+    if (g.state === 'menu' || !g.world || !g.player) return 'day'; if (g.bosses?.on) return 'boss'; if (g.mode === 'adventure' && g.foes?.red) return 'red'; const p = g.player.pos;
+    if (g.world.gen.roomAt(p.x, p.y, p.z)) return 'den'; if (p.y < 40 && g.world.lightAt(g.player.eye)[0] < 0.15) return 'deep'; return g.sky?.night > 0.5 ? 'night' : 'day';
+  }
+  bus(v, wet = true) { const o = this.ctx.createGain(); o.gain.value = v; if (wet) o.connect(this.rev); o.connect(this.mus); return (this.cur = o); }
+  /** Nappe tenue : t0 (absolu), durée, note MIDI, volume, coupure du filtre */
+  pad(o, t0, dur, n, vol, cut, type = 'triangle') { const c = this.ctx, s = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); s.type = type; s.frequency.value = hz(n) * (1 + (Math.random() - 0.5) * 0.004); f.type = 'lowpass'; f.frequency.value = cut; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + dur * 0.3); g.gain.linearRampToValueAtTime(0, t0 + dur * 1.2); s.connect(f).connect(g).connect(o); s.start(t0); s.stop(t0 + dur * 1.2 + 0.1); }
+  /** Tambours et basse obstinée. Gardien : pressé, en ré mineur ; nuit rouge : une marche lente et lourde */
+  battle(boss, rage) {
+    const c = this.ctx, t0 = Math.max(c.currentTime + 0.05, this.next), s = boss ? (rage ? 0.17 : 0.2) : 0.32, n = 16, at0 = t0 - c.currentTime, o = this.bus(0.5), i4 = (this.bar = (this.bar || 0) + 1) % 4, root = (boss ? [38, 38, 34, 36] : [36, 36, 37, 34])[i4], seq = boss ? [0, 0, 12, 0, 7, 0, 10, 12, 0, 0, 12, 0, 8, 7, 3, 5] : [0, -1, -1, 0, -1, -1, 1, -1, 0, -1, -1, 0, -1, 3, 1, -1];
+    for (let i = 0; i < n; i++) { const at = at0 + i * s, big = boss ? i % 8 === 0 || i % 8 === 3 || i === 14 : i % 8 === 0 || i % 8 === 1; if (big) { this.tone(o, 105, 0.32, 0.75, { to: 36, at }); this.ns(o, 260, 0.7, 0.12, 0.4, { type: 'lowpass', at }); } if (boss && i % 4 === 2) this.ns(o, 1700, 0.8, 0.11, 0.24, { at }); if (boss || i % 4 === 2) this.ns(o, 6800, 1.4, 0.035, i % 2 ? 0.05 : 0.09, { at }); if (seq[i] >= 0) { this.tone(o, hz(root + seq[i]), s * 1.5, 0.17, { type: 'sawtooth', at, a: 0.008 }); this.tone(o, hz(root + seq[i] - 12), s * 1.7, 0.3, { type: 'triangle', at }); } }
+    for (const k of boss ? [12, 15, 19] : [12, 13, 19]) this.pad(o, t0, n * s, root + k, 0.05, boss ? 1300 : 620, 'sawtooth');
+    if (this.bar > 2) { const tune = boss ? [24, 27, 26, 22, 24, 19] : [24, 25, 24, 20]; tune.forEach((k, i) => Math.random() < 0.8 && this.tone(o, hz(root + k + (boss && i4 === 3 ? 3 : 0)), s * 3, 0.1, { type: 'triangle', at: at0 + i * s * (n / tune.length), a: 0.02 })); }
+    this.next = t0 + n * s;
+  }
+  /** Sous terre : un bourdon, quelques notes froides. Donjon : des coups sourds derrière les murs */
+  dread(den) {
+    const c = this.ctx, t0 = Math.max(c.currentTime + 0.05, this.next), dur = 9, at0 = t0 - c.currentTime, o = this.bus(0.5), root = [38, 37, 41, 36][(this.ph = ((this.ph || 0) + 1) % 4)], sc = den ? [0, 1, 5, 7, 8] : [0, 3, 5, 7, 10];
+    for (const [n, v] of [[0, 0.09], [7, 0.05], [den ? 13 : 12, 0.03]]) this.pad(o, t0, dur, root + n, v, den ? 330 : 420, den ? 'sawtooth' : 'triangle');
+    for (let i = 0, n = 2 + (Math.random() * 3 | 0); i < n; i++) { const at = at0 + 0.6 + Math.random() * (dur - 2), f = hz(root + 36 + sc[(Math.random() * 5) | 0]); this.tone(o, f, 2.6, 0.1, { at, a: 0.01 }); this.tone(o, f * 2.76, 0.8, 0.02, { at }); this.tone(o, f, 1.6, 0.035, { at: at + 0.42 }); }
+    if (den) for (const at of [0.2, 0.62, dur / 2, dur / 2 + 0.42]) this.tone(o, 72, 0.4, 0.4, { to: 34, at: at0 + at }); this.next = t0 + dur + (Math.random() < 0.3 ? 5 : 0);
   }
   phrase(night) { // nappes lentes + notes pentatoniques clairsemées
     const c = this.ctx, t0 = Math.max(c.currentTime + 0.05, this.next), root = [48, 45, 53, 43, 50, 41][(this.ph = ((this.ph || 0) + 1 + (Math.random() < 0.3 ? 1 : 0)) % 6)], minor = root === 45 || root === 50, ch = [0, 7, 12, minor ? 15 : 16, 19], dur = 7.5;
-    const o = c.createGain(); o.gain.value = 0.5; o.connect(this.rev); o.connect(this.mus);
-    ch.forEach((n) => { const s = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); s.type = 'triangle'; s.frequency.value = hz(root + n) * (1 + (Math.random() - 0.5) * 0.003); f.type = 'lowpass'; f.frequency.value = night ? 500 : 850; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.055, t0 + 2.6); g.gain.linearRampToValueAtTime(0, t0 + dur + 2); s.connect(f).connect(g).connect(o); s.start(t0); s.stop(t0 + dur + 2.1); });
+    const o = this.bus(0.5); ch.forEach((n) => this.pad(o, t0, dur, root + n, 0.055, night ? 500 : 850));
     const n = 3 + (Math.random() * 5 | 0); let k = 2 + (Math.random() * 5 | 0);
     for (let i = 0; i < n; i++) { const at = t0 - c.currentTime + 0.4 + Math.floor(Math.random() * 14) * 0.47; k = Math.max(0, Math.min(11, k + (Math.random() * 5 | 0) - 2)); const f = hz(60 + SCALE[k % 5] + 12 * ((k / 5) | 0)); this.tone(o, f, 2.2, 0.15, { at, a: 0.012 }); this.tone(o, f * 2, 1, 0.035, { at }); this.tone(o, f * 3.98, 0.25, 0.02, { at }); }
     this.next = t0 + dur + (Math.random() < 0.18 ? 9 : 0);

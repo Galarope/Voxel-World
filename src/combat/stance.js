@@ -54,6 +54,12 @@ export function gestures(f, dt, g, hunt, water) {
   const set = (n, x, y = 0, z = 0, rate = 13) => { const p = b[n]; if (!p?.alive) return; const j = (f.j[n] ??= [0, 0, 0]), k = 1 - Math.exp(-dt * rate); j[0] += (x - j[0]) * k; j[1] += (y - j[1]) * k; j[2] += (z - j[2]) * k; p.mesh.rotation.set(j[0], j[1], j[2]); };
   const s = Math.sin(f.ph), c = Math.cos(f.ph), me = g.player, look = hunt ? clamp(wrap(Math.atan2(f.pos.x - me.pos.x, f.pos.z - me.pos.z) - f.yaw), -0.9, 0.9) : Math.sin(t * 0.7 + f.max) * 0.45 * (1 - S * 0.6), tip = hunt ? clamp((me.pos.y + 1.5 - f.pos.y - f.h) * 0.14, -0.5, 0.5) : Math.sin(t + f.max * 3) * 0.08;
   if (!b.torso) return; const idle = Math.sin(t * 1.9 + f.max * 7), air = !f.onGround && f.phase === 'up' && Math.abs(f.vel.y) > 3.5; b.torso.mesh.scale.y = 1 + idle * 0.012; if (f.stun > 0) f.sway += Math.sin(t * 9 + f.max) * 0.05;
+  if (b.tail) set('tail', Math.sin(t * 2.3 + f.max) * 0.08 + (K.burrow ? (f.wind > 0 ? 0.35 : 0) - blow * 0.7 : run * 0.25), K.swim ? Math.sin(t * (5 + hs * 2) + f.max) * 0.55 : Math.sin(t * 3.4 + f.max) * 0.22, 0, blow ? 30 : 14);
+  if (b.clawR) for (const [n, k] of [['clawR', 1], ['clawL', -1]]) set(n, wind * 0.5, k * (-0.18 + wind * 0.5 - blow * 0.75) + Math.sin(t * 2 + f.max + k) * 0.06, 0, blow ? 30 : 11);
+  if (K.fly || K.swim) { // ni pattes ni pas : l'assiette suit l'élan
+    const free = f.loose, climb = clamp(f.vel.y * 0.09, -0.8, 0.6); f.nod += free ? climb : 0; f.sway += free ? clamp(wrap(f.ty - f.yaw), -0.5, 0.5) * 0.6 : 0; set('torso', wind * 0.3 - blow * 0.4, 0, 0, 10); set('head', tip * 0.6 - blow * 0.4, look * 0.5, 0, 9); set('finR', 0, 0, -0.3 + idle * 0.3); set('finL', 0, 0, 0.3 - idle * 0.3);
+    if (K.fly) { const beat = !free ? Math.sin(t * 5 + f.max) * 0.25 - 0.35 : f.dive > 0 ? 0.75 : Math.sin((f.beat = (f.beat || f.max) + dt * (f.wind > 0 ? 26 : 13 + Math.max(0, f.vel.y) * 2))) * 0.8 + 0.12, back = f.dive > 0 ? 0.55 : 0; set('wingR', 0, -back, beat, 40); set('wingL', 0, back, -beat, 40); } return;
+  }
   if (K.act === 'fuse') { // petites pattes qui trottinent, corps qui se dandine
     const a = s * 0.9 * S; set('legR', a); set('legL', -a); set('legR2', -a); set('legL2', a); const fear = f.wind > 0 ? Math.sin(t * 60) * 0.06 : 0; f.sway += c * 0.13 * S + fear; f.nod += -0.12 * run - blow * 0.2; set('torso', 0, look * 0.35, 0, 6); set('fuse', Math.sin(t * 7 + f.ph) * 0.16 + run * 0.35, 0, c * 0.2 * S); return;
   }
@@ -71,7 +77,7 @@ export function gestures(f, dt, g, hunt, water) {
     const draw = f.wind > 0 ? Math.min(1, q * 1.5) : 0, aim = hunt && !flail ? 1 : 0, tw = aim * 0.62; set('torso', -0.05 * run + draw * 0.04, tw + s * 0.08 * S * (1 - aim), c * 0.04 * S, 9); set('head', tip, look - tw, 0, 9);
     set('armR', aim ? 1.5 + clamp(tip, -0.3, 0.3) : 0.12 - sw * 0.6 + flail * 1.1, aim ? -tw : 0, flail * 0.9, 10); set('armL', aim ? 1.45 - draw * 0.12 : sw + flail * 1.3, aim ? 0.62 - tw - draw * 1.05 : 0, flail * -0.9, draw ? 6 : 12); bowGrip(f, set, aim, draw); return;
   }
-  const smash = K.act === 'slam' || f.armSide === 0, R = smash || f.armSide > 0, L = smash || f.armSide < 0, zombie = hunt && !heavy ? 1.32 : 0, sway = Math.sin(t * 2.1 + f.max) * 0.07;
+  const smash = K.act === 'slam' || f.armSide === 0, R = smash || f.armSide > 0, L = smash || f.armSide < 0, zombie = hunt && !heavy && !K.calm ? 1.32 : 0, sway = Math.sin(t * 2.1 + f.max) * 0.07;
   const twist = smash ? 0 : (wind * 0.42 - blow * 0.6) * f.armSide; set('torso', wind * (heavy ? 0.24 : 0.14) - blow * (heavy ? 0.55 : 0.35) - run * 0.1, -s * 0.13 * S - twist, c * (heavy ? 0.09 : 0.05) * S, blow ? 26 : 12); set('head', tip - run * 0.08 + (f.stun > 0 ? 0.4 : 0) - blow * 0.15, look + twist, Math.sin(t * 1.3 + f.max) * 0.05, 9);
   const arm = (on, k) => { const free = flail ? 1.7 + Math.sin(t * 8 + k) * 0.7 : zombie + sway * k - k * sw; return on && wind ? 0.6 + 2.35 * wind : on && blow ? 0.35 : free; }; set('armR', arm(R, 1), blow && R && !smash ? 0.35 : 0, flail ? 1 : 0.06 + (heavy ? 0.1 : 0), blow ? 34 : 12); set('armL', arm(L, -1), blow && L && !smash ? -0.35 : 0, flail ? -1 : -0.06 - (heavy ? 0.1 : 0), blow ? 34 : 12);
 }

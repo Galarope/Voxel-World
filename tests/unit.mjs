@@ -74,4 +74,14 @@ for (const b of BLOCKS) if (b && b.id && b.key !== 'micro') { assert.ok(meshSing
   assert.ok(top('cottage') + top('tower') + top('camp') < ess(COSTS[1]), 'trois coffres du début'); for (const T of [COSTS, ARMOR.costs, DIG_COSTS]) for (const t of [2, 3]) assert.ok(ess(T[t]) >= ess(T[t - 1]) * 2, 'chaque palier coûte au moins le double');
   for (const k in LOOT) for (let i = 0; i < 40; i++) { const r = roll(k, i & 1); assert.ok(r.length <= 27 && r.every(([id, n]) => id > 0 && n > 0), k); if (!(i & 1)) assert.ok(!r.some(([id]) => id === B.essence), 'pas d’essence hors Aventure'); }
 }
+// Profondeurs, runes, nuits, carnet : mêmes mondes pour une même graine, et tout objet cité existe
+{
+  const { RECIPES, RECIPE_GROUPS } = await import('../src/player/Inventory.js'), { RUNES } = await import('../src/combat/runes.js'), { RANKS, PAGES } = await import('../src/systems/Rewards.js'), { SPECIAL } = await import('../src/build/Blueprints.js'), { ENTRIES, entriesFor } = await import('../src/systems/Discovery.js'), { SHOPS, JOBS } = await import('../src/systems/Village.js'), { NIGHTS } = await import('../src/systems/Foes.js'), { FOES } = await import('../src/combat/foes.js');
+  for (const seed of [777, 31337]) { const old = new Generator(seed), a = new Generator(seed, { caverns: true }), b = new Generator(seed, { caverns: true }), kinds = new Set(); let diff = 0; for (let i = -10; i < 10; i++) for (let j = -10; j < 10; j++) { const c = a.cavern(i, j); if (c) kinds.add(c.kind); } assert.equal(kinds.size, 3, 'trois sortes de grottes');
+    for (let x = -3; x < 3; x++) for (let z = -3; z < 3; z++) { const o = old.generate(x, z).blocks, p = a.generate(x, z).blocks, q = b.generate(x, z).blocks; assert.deepEqual(p, q); for (let k = 0; k < o.length; k++) { if (o[k] !== p[k]) diff++; assert.ok((o[k] & 255) < 150 || (o[k] & 255) > 162, 'un ancien monde ne change pas'); } } assert.ok(diff > 0); }
+  const groups = new Set(RECIPE_GROUPS.map((q) => q.key)); for (const r of RECIPES) assert.ok(groups.has(r.group), 'rayon : ' + BLOCKS[r.id].key);
+  for (const k in RUNES) assert.ok(B['rune_' + k], k); for (const n of Object.values(NIGHTS)) assert.ok(n.name); for (const k in JOBS) assert.ok(k === 'guard' || SHOPS[k], 'atelier : ' + k);
+  for (const r of RANKS) { for (const [k] of r.gift || []) assert.ok(B[k], k); if (r.plan) assert.ok(SPECIAL.some((p) => p.name === r.plan), r.plan); } for (const k in PAGES) { assert.ok(ENTRIES.some((e) => e[2] === k), k); for (const [q] of PAGES[k]) assert.ok(B[q], q); }
+  assert.equal(new Set(ENTRIES.map((e) => e[0])).size, ENTRIES.length, 'carnet sans doublon'); assert.ok(!entriesFor('explore', false).some((e) => e[0].startsWith('deep_') || e[0].startsWith('red_'))); for (const k of ['bat', 'lurker', 'mole', 'wolf']) assert.ok(FOES[k].model, k);
+}
 assert.ok(TILE_NAMES.length < 256); console.log(`ok — ${BLOCKS.filter(Boolean).length} blocs, ${TILE_NAMES.length} textures`);

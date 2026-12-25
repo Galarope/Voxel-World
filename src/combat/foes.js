@@ -36,6 +36,34 @@ function golem(S, titan) {
   return { S, parts: [torso, head, arm('armR', 12), arm('armL', -2), leg('legR', 2.7), leg('legL', -2.7)] };
 }
 
+// — Ennemis de biome
+function bat() { // Noctule : un corps rond, deux ailes larges. Une aile en moins et elle ne vole plus
+  const hot = core([2, 2, 3], 0.6), torso = makePart('torso', [4, 4, 6], [2, 0, 3], [0, 1, 0], (x, y, z) => (hot(x, y, z) ? ['foe_core', CORE] : z === 5 && y === 3 ? 0 : y === 0 ? 'c_pink' : (x + y * 2 + z) % 4 ? 'c_purple' : 'c_black'), { inner: INNER });
+  const head = makePart('head', [4, 5, 3], [2, 1, 3], [2, 2, 0], (x, y, z) => (y > 2 ? (eq(x, 0, 3) && z === 1 ? 'c_black' : 0) : z === 0 && y === 1 && eq(x, 0, 3) ? ['petal_red', 240] : z === 0 && y === 0 && eq(x, 1, 2) ? 'marble' : 'c_purple'), { parent: 'torso', inner: INNER });
+  const wing = (n, s) => makePart(n, [9, 1, 6], [s > 0 ? 0 : 9, 0.5, 3], [s > 0 ? 4 : 0, 3, 3], (x, y, z) => { const a = s > 0 ? x : 8 - x; return z > 5 - (a % 3 === 1 ? 1 : 0) - (a > 6 ? 2 : 0) || (a > 7 && z < 1) ? 0 : z === (a > 5 ? 1 : 0) || a % 3 === 2 ? 'c_black' : 'c_purple'; }, { parent: 'torso', inner: INNER });
+  return { S: 0.11, parts: [torso, head, wing('wingR', 1), wing('wingL', -1)] };
+}
+function lurker() { // Gobeur : tout en mâchoire, un leurre lumineux au bout du front
+  const hot = core([2.5, 3, 5], 1), torso = makePart('torso', [5, 7, 10], [2.5, 0, 5], [0, 0, 0], (x, y, z) => { if (hot(x, y, z)) return ['foe_core', CORE]; const e = eq(x, 0, 4) + eq(y, 0, 6) + (z > 7); return e > 1 ? 0 : y > 5 ? 'c_cyan' : y < 2 ? 'c_white' : (x + y + z) % 5 ? 'c_blue' : 'c_cyan'; }, { inner: INNER });
+  const head = makePart('head', [5, 6, 4], [2.5, 3, 4], [2.5, 3, 0], (x, y, z) => (y === 2 && z < 3 ? (z === 0 && x % 2 === 0 ? 'marble' : 0) : y === 3 && z === 0 ? (x % 2 ? 'marble' : 0) : y === 4 && z === 1 && eq(x, 0, 4) ? ['petal_yellow', 240] : y === 5 && z === 0 ? 0 : y < 2 ? 'c_white' : 'c_blue'), { parent: 'torso', inner: INNER });
+  const lure = makePart('lure', [1, 4, 4], [0.5, 0, 3], [2.5, 6, 1], (x, y, z) => (z === 0 && y === 2 ? ['crystal', 250] : (y === 3 && z > 0 && z < 3) || (z === 3 && y < 3) ? 'c_black' : 0), { parent: 'head', need: false });
+  const tail = makePart('tail', [1, 8, 5], [0.5, 4, 0], [2.5, 3.5, 9], (x, y, z) => (Math.abs(y - 3.5) < 1 + z * 0.75 && !(z === 4 && eq(y, 3, 4)) ? (z % 2 ? 'c_cyan' : 'c_blue') : 0), { parent: 'torso', inner: INNER }), fin = (n, x, s) => makePart(n, [3, 1, 3], [s > 0 ? 0 : 3, 0.5, 1.5], [x, 2, 3], () => 'c_cyan', { parent: 'torso', need: false });
+  return { S: 0.1, parts: [torso, head, lure, tail, fin('finR', 5, 1), fin('finL', 0, -1)] };
+}
+function mole() { // Fouisseur : un scorpion trapu, pinces devant, dard par-dessus
+  const hot = core([3.5, 2, 5], 0.6), torso = makePart('torso', [7, 4, 10], [3.5, 0, 5], [0, 2, 0], (x, y, z) => (hot(x, y, z) ? ['foe_core', CORE] : eq(x, 0, 6) + eq(y, 0, 3) + eq(z, 0, 9) > 1 ? 0 : y === 3 && z % 3 === 0 ? 'c_orange' : y < 1 ? 'c_black' : 'sandstone'), { inner: INNER });
+  const head = makePart('head', [5, 3, 3], [2.5, 1.5, 3], [3.5, 1.5, 0], (x, y, z) => (z === 0 && y === 2 && eq(x, 1, 3) ? ['petal_red', 240] : z === 0 && y === 0 && x > 0 && x < 4 ? 'c_black' : 'sandstone'), { parent: 'torso', inner: INNER });
+  const tail = makePart('tail', [3, 11, 9], [1.5, 0, 6], [3.5, 3, 9], (x, y, z) => { const c = Math.round(6 + Math.sin(y / 10 * Math.PI) * 2.2 - (y > 6 ? (y - 6) * 1.5 : 0)); return y > 9 ? (x === 1 && z > c - 4 && z <= c ? ['petal_red', 200] : 0) : Math.abs(z - c) < (y > 6 ? 2 : 1.2) && (x === 1 || y % 3) ? (y % 3 ? 'sandstone' : 'c_orange') : 0; }, { parent: 'torso', inner: INNER });
+  const claw = (n, x) => makePart(n, [3, 3, 7], [1.5, 1.5, 7], [x, 1, 1], (a, y, z) => (z < 3 ? (a === 1 || (z === 0 && y !== 1) ? 0 : 'c_orange') : z > 4 && (y !== 1 || a !== 1) ? 0 : 'sandstone'), { parent: 'torso', inner: INNER });
+  return { S: 0.105, parts: [torso, head, tail, claw('clawR', 7.5), claw('clawL', -0.5), ...[['legR', 4, -2.5], ['legL', -4, -2.5], ['legR2', 4, 2.5], ['legL2', -4, 2.5]].map(([n, x, z]) => limb(n, [2, 4, 2], [x, 3, z], 'c_orange', 'c_black'))] };
+}
+function wolf() { // Loup de givre : échine de glace, il chasse en meute
+  const hot = core([2.5, 3, 5.5], 1), torso = makePart('torso', [5, 8, 11], [2.5, 0, 5.5], [0, 5, 0], (x, y, z) => (hot(x, y, z) ? ['foe_core', CORE] : y > 5 ? (x === 2 && z % 2 === 0 && (y === 6 || z < 7) ? ['crystal', 130] : 0) : eq(x, 0, 4) + eq(y, 0, 5) > 1 ? 0 : y > 3 ? 'c_gray' : z < 4 ? 'snow' : (x + y + z) % 4 ? 'c_white' : 'snow'), { inner: ['crystal', 120] });
+  const head = makePart('head', [5, 7, 7], [2.5, 2, 6], [2.5, 5, 1], (x, y, z) => (y > 4 ? (z === 5 && eq(x, 0, 4) && (y === 5 || y === 6) ? 'c_gray' : 0) : z < 3 ? (x < 1 || x > 3 || y > 2 ? 0 : z === 0 && y === 2 ? 'c_black' : y === 0 && x % 2 ? 'marble' : 'c_white') : y === 3 && z === 3 && eq(x, 1, 3) ? ['crystal', 250] : y > 3 ? 'c_gray' : 'snow'), { parent: 'torso', inner: ['crystal', 120] });
+  const tail = makePart('tail', [2, 2, 6], [1, 1, 0], [2.5, 4, 10.5], (x, y, z) => (z > 4 ? 'snow' : 'c_gray'), { parent: 'torso', need: false });
+  return { S: 0.092, parts: [torso, head, tail, ...[['legR', 1.7, -3.8], ['legL', -1.7, -3.8], ['legR2', 1.7, 3.8], ['legL2', -1.7, 3.8]].map(([n, x, z]) => limb(n, [2, 6, 2], [x, 5.5, z], 'c_white', 'c_gray', undefined, ['crystal', 120]))] };
+}
+
 // — Gardiens des sanctuaires
 function treant() { // un vieux chêne qui marche : écorce, racines, couronne de feuilles
   const bark = (x, y, z) => ((x * 5 + y * 3 + z * 7) % 13 < 3 ? 'moss' : (x + z) % 3 ? 'log_oak' : 'planks_dark'), hot = core([5, 5, 3], 1), leaf = (x, y, z) => ((x * 3 + y * 7 + z * 5) % 11 < 2 ? 'leaves_autumn' : 'leaves_oak');
@@ -68,14 +96,19 @@ function king() { // colosse d'obsidienne, veines de runes, couronne d'or
   return { S: 0.2, parts: [torso, head, arm('armR', 12), arm('armL', -2), leg('legR', 2.7), leg('legL', -2.7)] };
 }
 
-/** armor : multiplicateur des dégâts selon l'arme ; act : comportement ; brain : perdre la tête est mortel */
+/** armor : multiplicateur des dégâts selon l'arme ; act : comportement ; brain : perdre la tête est mortel ; fem : nom féminin
+ *  fly : vole et pique ; swim : ne quitte pas l'eau ; burrow : avance sous le sable et la terre ; pounce : bondit sur sa proie */
 export const FOES = {
   walker: { name: 'Rôdeur', model: walker, hw: 0.32, h: 1.8, hp: 50, sp: 2.9, dmg: 3.5, reach: 1.5, wind: 0.38, cd: 1.1, act: 'melee', brain: true, mass: 1, armor: { sword: 1.15 }, drops: [['essence', 1, 1, 0.65], ['iron_ore', 1, 1, 0.2], ['torch', 1, 2, 0.2]], voice: [95, 'saw'] },
   archer: { name: 'Archer d’os', model: archer, hw: 0.3, h: 1.85, hp: 38, sp: 2.4, dmg: 3, reach: 1.4, wind: 0.75, cd: 2.1, act: 'bow', brain: true, mass: 0.8, armor: { hammer: 1.35, bow: 0.7 }, drops: [['essence', 1, 1, 0.65], ['arrow', 2, 5, 1]], voice: [210, 'square'] },
-  gel: { name: 'Gelée', model: () => gel(0.1), hw: 0.45, h: 0.72, hp: 26, sp: 3.2, dmg: 2.5, reach: 0.95, wind: 0.1, cd: 1, act: 'hop', mass: 0.8, armor: { sword: 1.25, hammer: 0.7 }, drops: [['gel', 1, 2, 1], ['essence', 1, 1, 0.2]], voice: [160, 'sine'], split: 'gelbaby' },
-  gelbaby: { name: 'Petite gelée', model: () => gel(0.058), hw: 0.26, h: 0.42, hp: 7, sp: 3.5, dmg: 1, reach: 0.7, wind: 0.1, cd: 1, act: 'hop', mass: 0.5, armor: {}, drops: [['gel', 1, 1, 0.5]], voice: [320, 'sine'] },
+  gel: { name: 'Gelée', fem: true, model: () => gel(0.1), hw: 0.45, h: 0.72, hp: 26, sp: 3.2, dmg: 2.5, reach: 0.95, wind: 0.1, cd: 1, act: 'hop', mass: 0.8, armor: { sword: 1.25, hammer: 0.7 }, drops: [['gel', 1, 2, 1], ['essence', 1, 1, 0.2]], voice: [160, 'sine'], split: 'gelbaby' },
+  gelbaby: { name: 'Petite gelée', fem: true, model: () => gel(0.058), hw: 0.26, h: 0.42, hp: 7, sp: 3.5, dmg: 1, reach: 0.7, wind: 0.1, cd: 1, act: 'hop', mass: 0.5, armor: {}, drops: [['gel', 1, 1, 0.5]], voice: [320, 'sine'] },
   boomer: { name: 'Boumeur', model: boomer, hw: 0.4, h: 1.15, hp: 28, sp: 3.2, dmg: 11, reach: 2.3, wind: 1.05, cd: 9, act: 'fuse', mass: 0.8, armor: {}, drops: [['tnt', 1, 1, 0.35], ['coal_ore', 1, 2, 0.6], ['essence', 1, 1, 0.65]], voice: [140, 'square'] },
   golem: { name: 'Golem gardien', model: () => golem(0.125), hw: 0.62, h: 2.3, hp: 115, sp: 1.9, dmg: 7, reach: 2.2, wind: 0.75, cd: 1.9, act: 'slam', mass: 3.2, step: 0.75, armor: { hammer: 1.3, sword: 0.65, bow: 0.5 }, drops: [['essence', 3, 5, 1], ['iron_ore', 2, 4, 1], ['gold_ore', 1, 1, 0.5]], voice: [55, 'saw'] },
+  bat: { name: 'Noctule', fem: true, model: bat, fly: true, hw: 0.36, h: 0.68, hp: 20, sp: 4.6, dmg: 2.6, reach: 0.95, wind: 0.45, cd: 2.6, act: 'melee', mass: 0.5, armor: { sword: 1.15, bow: 1.3, hammer: 0.8 }, drops: [['essence', 1, 1, 0.5]], voice: [880, 'square'] },
+  lurker: { name: 'Gobeur', model: lurker, swim: true, hw: 0.42, h: 0.75, hp: 34, sp: 3.6, dmg: 3.6, reach: 1.15, wind: 0.4, cd: 2.4, act: 'melee', mass: 1, armor: { sword: 1.1, bow: 0.85 }, drops: [['fish', 1, 2, 1], ['essence', 1, 1, 0.65], ['crystal_small', 1, 1, 0.4]], voice: [120, 'sine'] },
+  mole: { name: 'Fouisseur', model: mole, burrow: true, hw: 0.45, h: 0.95, hp: 46, sp: 3.1, dmg: 4, reach: 1.45, wind: 0.42, cd: 1.5, act: 'melee', mass: 1.4, armor: { hammer: 1.35, sword: 0.85, bow: 0.75 }, drops: [['essence', 1, 1, 0.65], ['gold_ore', 1, 1, 0.3], ['iron_ore', 1, 1, 0.25]], voice: [150, 'saw'] },
+  wolf: { name: 'Loup de givre', model: wolf, pounce: true, hw: 0.36, h: 1.15, hp: 34, sp: 4.1, dmg: 3, reach: 1.25, wind: 0.26, cd: 1.3, act: 'melee', brain: true, mass: 0.9, armor: { sword: 1.15 }, drops: [['essence', 1, 1, 0.55], ['c_white', 1, 2, 0.6], ['crystal_small', 1, 1, 0.25]], voice: [230, 'saw'] },
   treant: { name: 'Sylvain, le Vieux Chêne', model: treant, hw: 0.85, h: 3.9, hp: 520, sp: 2.3, dmg: 6, reach: 3, wind: 0.8, cd: 1.9, act: 'slam', boss: true, mass: 7, step: 1.1, armor: { sword: 1.1, hammer: 0.85, bow: 0.8, blast: 1.2 }, drops: [['essence', 12, 16, 1], ['coin', 10, 16, 1], ['potion', 2, 3, 1]], voice: [48, 'saw'] },
   scarab: { name: 'Khepra, le Scarabée-roi', model: scarab, hw: 1, h: 1.9, hp: 640, sp: 3.1, dmg: 6, reach: 2.4, wind: 0.5, cd: 1.6, act: 'melee', boss: true, mass: 8, step: 1.1, armor: { hammer: 1.35, sword: 0.75, bow: 0.65 }, drops: [['essence', 14, 18, 1], ['gold', 4, 7, 1], ['coin', 12, 20, 1]], voice: [75, 'square'] },
   queen: { name: 'Mucia, la Reine des spores', model: queen, hw: 1.15, h: 1.95, hp: 560, sp: 3.4, dmg: 5, reach: 1.8, wind: 0.15, cd: 1.2, act: 'hop', boss: true, mass: 6, step: 1.1, armor: { sword: 1.2, hammer: 0.75 }, drops: [['essence', 12, 18, 1], ['gel', 8, 14, 1], ['coin', 12, 18, 1]], voice: [90, 'sine'], split: 'gel' },

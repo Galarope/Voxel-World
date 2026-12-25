@@ -61,7 +61,7 @@ export class Post {
   sort(scene, chunks) { const go = (o) => { if (o === chunks) return; if (o.isLight) o.layers.enableAll(); else if (o.material) o.layers.set(o.material.transparent ? 1 : 0); if (!o.isSkinnedMesh) for (const c of o.children) go(c); }; for (const o of scene.children) go(o); }
 
   render(scene, camera, chunks, g) {
-    const { r } = this, q = g.settings.quality, sky = g.sky, under = uniforms.uFogK.value.z > 0.5; this.size(q); this.sort(scene, chunks); const { A, Z, C, O, P, R, B } = this;
+    const { r } = this, q = g.quality, sky = g.sky, under = uniforms.uFogK.value.z > 0.5; this.size(q); this.sort(scene, chunks); const { A, Z, C, O, P, R, B } = this;
     camera.updateMatrixWorld(); this.inv.value.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse); this.eye.value.setFromMatrixPosition(camera.matrixWorld); const ty = Math.tan(camera.fov * Math.PI / 360) / camera.zoom; this.tan.value.set(ty * camera.aspect, ty); this.nf.value.set(camera.near, camera.far); uniforms.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // 1. Décor opaque et ombres
     r.shadowMap.autoUpdate = true; camera.layers.set(0); r.setRenderTarget(A); r.autoClear = true; r.render(scene, camera); r.shadowMap.autoUpdate = false;

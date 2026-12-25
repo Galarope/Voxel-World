@@ -55,7 +55,7 @@ export const dropOf = (id) => { const k = BLOCKS[id].key; return k in DROPS ? (D
 export const RECIPES = [
   ['hoe', 1, { planks_oak: 2, cobble: 2 }], ['bucket', 1, { metal: 2 }], ['shears', 1, { metal: 1 }], ['bread', 1, { wheat: 3 }], ['pie', 1, { pumpkin: 1, wheat: 2, egg: 1 }], ['pumpkin_seeds', 3, { pumpkin: 1 }], ['hay', 2, { wheat: 6 }], ['wheat', 3, { hay: 1 }], ...['leaves_oak', 'leaves_birch', 'leaves_pine', 'leaves_autumn', 'leaves_cherry'].map((k) => ['compost', 1, { [k]: 4 }]),
   ['fish_grilled', 1, { fish: 1, coal_ore: 1 }], ['soup', 1, { mushroom: 2, carrot: 1 }], ['salad', 1, { tomato: 2, carrot: 1 }], ['omelette', 1, { egg: 2, mushroom: 1 }], ['stew', 1, { fish_grilled: 1, tomato: 1, carrot: 1, bread: 1 }],
-  ...['planks_oak', 'planks_birch', 'planks_dark'].flatMap((k) => [['bed', 1, { [k]: 3, c_white: 3 }], ['boat', 1, { [k]: 8 }]]), ['rod', 1, { planks_oak: 3, metal: 1 }], ['rune', 2, { crystal: 1, slate: 2 }],
+  ...['planks_oak', 'planks_birch', 'planks_dark'].flatMap((k) => [['bed', 1, { [k]: 3, c_white: 3 }], ['boat', 1, { [k]: 8 }]]), ['rod', 1, { planks_oak: 3, metal: 1 }], ['rune', 2, { crystal: 1, slate: 2 }], ['ether', 1, { ether_ore: 2 }],
   ['trough', 1, { planks_oak: 5 }], ['gate', 1, { planks_oak: 3 }], ['sprinkler', 1, { metal: 2, crystal_small: 1 }], ['scarecrow', 1, { pumpkin: 1, hay: 1, planks_oak: 2 }],
   ['planks_oak', 4, { log_oak: 1 }], ['planks_birch', 4, { log_birch: 1 }], ['planks_dark', 4, { log_pine: 1 }], ['torch', 4, { coal_ore: 1, planks_oak: 1 }],
   ['glass', 2, { sand: 2 }], ['stone_bricks', 4, { cobble: 4 }], ['stone', 1, { cobble: 1 }], ['bricks', 4, { dirt: 2, cobble: 2 }], ['metal', 1, { iron_ore: 1 }], ['gold', 1, { gold_ore: 1 }], ['sandstone', 2, { sand: 4 }],
@@ -66,3 +66,11 @@ export const RECIPES = [
   ['lever', 1, { planks_oak: 1, cobble: 1 }], ['button', 1, { cobble: 1 }], ['plate', 1, { iron_ore: 1 }], ['cable', 6, { iron_ore: 1 }], ['inverter', 1, { cable: 1, cobble: 2 }], ['clock', 1, { cable: 2, gold_ore: 1 }], ['slamp', 1, { glass: 1, crystal_small: 1 }], ['sensor', 1, { glass: 1, crystal_small: 1, cable: 1 }],
   ['dart', 1, { metal: 2, cobble: 3, cable: 1 }], ['tnt', 2, { sand: 2, coal_ore: 2 }], ['mega_tnt', 1, { tnt: 5 }], ['firework', 2, { coal_ore: 1, flower_red: 1 }], ['platform', 2, { metal: 1, planks_oak: 1 }], ['stop', 1, { metal: 1 }], ['note', 1, { planks_dark: 3 }], ['phantom', 2, { crystal: 1, glass: 1 }], ['trampoline', 1, { leaves_mush: 2, planks_oak: 2 }], ['trampoline', 1, { c_pink: 1, c_blue: 1, planks_oak: 1 }], ['fan', 1, { metal: 1, cable: 1 }],
 ].map(([k, n, req]) => ({ id: B[k], n, req: Object.entries(req).map(([a, q]) => [B[a], q]) }));
+
+// Rayons de l'atelier. Une recette va au premier rayon qui cite son résultat, sinon à celui de sa catégorie de bloc
+export const RECIPE_GROUPS = [
+  ['base', 'Essentiel', 'planks_oak planks_birch planks_dark torch crate metal gold glass stone ladder'], ['tool', 'Outils', 'hoe bucket shears rod sprinkler boat'],
+  ['war', 'Aventure', 'hearth arrow potion spikes turret dart tnt mega_tnt'], ['food', 'Cuisine', 'bread pie fish_grilled soup salad omelette stew'],
+  ['build', 'Construction', '', ['build', 'nature']], ['farm', 'Ferme', 'compost wheat hay', ['farm']], ['color', 'Couleurs', '', ['color']], ['mech', 'Mécanismes', '', ['mech', 'travel']],
+].map(([key, name, ids, cats = []]) => ({ key, name, ids: ids.split(' ').filter(Boolean).map((k) => B[k]), cats }));
+for (const r of RECIPES) { const own = RECIPE_GROUPS.findIndex((q) => q.ids.includes(r.id)), i = own < 0 ? Math.max(0, RECIPE_GROUPS.findIndex((q) => q.cats.includes(BLOCKS[r.id].cat))) : own; r.group = RECIPE_GROUPS[i].key; r.rank = i * 100 + (own < 0 ? 50 : RECIPE_GROUPS[i].ids.indexOf(r.id)); }
